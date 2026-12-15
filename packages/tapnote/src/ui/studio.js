@@ -320,6 +320,13 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
       const elapsed = Date.now() - (heard || opened);
       if (!heard && current.origin === flutterOrigin && elapsed > 4000 && elapsed < 60000)
         disconnected('Loading Flutter and waiting for the picker…', 'wait');
+      else if (!heard && current.origin === nextOrigin && elapsed > 4000)
+        disconnected(
+          nextExisting
+            ? 'Existing Next.js instrumentation kept. Check the Tapnote integration in your client hook.'
+            : 'Waiting for the Next.js picker. Check script permissions and client instrumentation support.',
+          'wait',
+        );
       else if (elapsed > 4000)
         disconnected('No overlay response. Check the dev server, framing policy and @tapnote/web.', 'error');
       message('tapnote:ping');
@@ -522,6 +529,8 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
     syncVisibility();
   });
   let revision,
+    nextOrigin,
+    nextExisting,
     flutterOrigin,
     pendingRun = launch,
     projectTimer,
@@ -544,6 +553,8 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
     memoryKey = `tapnote-live-url:${project.key}`;
     const { state, managed, origin, kind, error } = project;
     flutterOrigin = kind === 'Flutter' ? origin : undefined;
+    nextOrigin = project.nextPicker ? origin : undefined;
+    nextExisting = project.nextPicker === 'existing';
     if ($('runProject')) {
       $('runProject').disabled = managed || state === 'starting';
       $('stopProject').hidden = !managed;
@@ -554,7 +565,12 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
         idle: 'Flutter · Vite · Next.js',
         starting: 'Starting…',
         building: 'Rebuilding…',
-        ready: 'Running',
+        ready:
+          project.nextPicker === 'automatic'
+            ? 'Running · Picker installed'
+            : project.nextPicker === 'existing'
+              ? 'Running · Existing instrumentation kept'
+              : 'Running',
         stopping: 'Stopping…',
         external: 'Already running externally · Use its own reload controls',
       };

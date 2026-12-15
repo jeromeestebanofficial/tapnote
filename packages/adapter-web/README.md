@@ -12,13 +12,23 @@ The overlay itself is served by the tapnote daemon (`tapnote start`). This packa
 
 ## Install
 
+First [build Tapnote and open the dashboard](https://github.com/jeromeestebanofficial/tapnote#install-tapnote-from-source). Next.js users can try [automatic setup](#nextjs) without installing this adapter. Plain HTML users can [add a development script](#anything-else).
+
+For Vite or manual Next.js setup, run this from the Tapnote checkout root.
+
 ```bash
-npm install --save-dev @tapnote/web
+pnpm --dir packages/adapter-web pack --pack-destination ../../dist
 ```
 
-For Next.js, install it as a regular dependency (`npm install @tapnote/web`) because your layout imports `<TapnoteScript />` in production builds too. The component renders nothing there.
+From your Vite app folder, install the archive. These examples assume the app and Tapnote checkout are siblings.
 
-You also need the tapnote daemon running in your project (`npx tapnote init`, then `npx tapnote`). See the [main README](https://github.com/jeromeestebanofficial/tapnote#readme).
+```bash
+npm install -D ../tapnote/dist/tapnote-web-0.1.0.tgz
+```
+
+For manual Next.js setup, use `npm install ../tapnote/dist/tapnote-web-0.1.0.tgz` instead. The layout imports `<TapnoteScript />` in production builds too. The component renders nothing there.
+
+Run `tapnote init` once in the project, then `tapnote start --open` to open the dashboard.
 
 ## Vite (React, Vue, Svelte, Preact, plain HTML)
 
@@ -38,6 +48,10 @@ The plugin runs in `vite dev` only. It:
 3. tags JSX elements in `.jsx`/`.tsx` files with `data-tapnote-source="src/App.tsx:12:5"`, so notes point at the exact line. Turn this off with `tapnote({ source: false })`. Vue and Svelte don't need it.
 
 ## Next.js
+
+**Automatic setup** — In **Live app → Web**, click **Run project**. On Next.js with client instrumentation support, Tapnote adds a temporary development hook beside the router. Wait for **Connected**, then click **Pick element**. Stop the managed server before committing so Tapnote can remove its unchanged hook.
+
+**Manual setup** — Use the [regular dependency](#install) and the steps below if you start your own server, need picking outside the dashboard, have existing client instrumentation or use a version without the hook.
 
 ```js
 // next.config.mjs
@@ -64,6 +78,8 @@ export default function RootLayout({ children }) {
 Next.js compiles with SWC, so JSX is not tagged with source lines. Notes still name the component and the selector. On React 18, React's own debug info gives the file and line too. If you use Babel in Next.js anyway, add the plugin: `{ "plugins": ["@tapnote/web/babel"] }` (development only).
 
 ## Anything else
+
+For a complete static HTML example, see [Plain HTML and other web servers](https://github.com/jeromeestebanofficial/tapnote#plain-html-and-other-web-servers).
 
 Add the origin of your dev server to `allowedOrigins` in `.tapnote/config.json` and put this in your page in development:
 

@@ -763,7 +763,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         throw new TapnoteError('FORBIDDEN', 'The Inbox is only served to this machine.');
       }
       if (url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const frames = (await studios()).join(' ') || project.candidate();
+        const frames = (await studios()).join(' ') || (await project.temporaryOrigin(port));
         res.writeHead(200, {
           ...headers,
           'content-type': 'text/html; charset=utf-8',

@@ -12,16 +12,16 @@ Add the package as described in [Setup](#setup). For a debug web app using GoRou
 final app = MaterialApp.router(routerConfig: router);
 if (!kDebugMode || !kIsWeb) return app;
 return TapnoteLive(
-  package: 'restaurant_pos', // name in pubspec.yaml
-  sourceRoot: 'app/lib', // relative to the folder containing .tapnote
-  port: const int.fromEnvironment('TAPNOTE_PORT', defaultValue: 4712),
+  package: 'my_app', // name in pubspec.yaml
+  sourceRoot: 'lib', // relative to the folder containing .tapnote
+  port: const int.fromEnvironment('TAPNOTE_PORT', defaultValue: 4711),
   router: router.routerDelegate,
   path: () => router.state.uri.path,
   child: app,
 );
 ```
 
-Import `kDebugMode` and `kIsWeb` from `package:flutter/foundation.dart`. Match the port to your daemon. Start Flutter with a fixed local address, for example `flutter run -d web-server --web-hostname=127.0.0.1 --web-port=51874`, plus any app-specific defines. Add that exact origin to the project's `allowedOrigins` and refresh the dashboard.
+Import `kDebugMode` and `kIsWeb` from `package:flutter/foundation.dart`. Choose **Live app → Run project** to start the managed preview. For a manual launch, match the port to your daemon. Start Flutter with a fixed local address, for example `flutter run -d web-server --web-hostname=127.0.0.1 --web-port=51874`, plus any app-specific defines. Add that exact origin to the project's `allowedOrigins` and refresh the dashboard.
 
 Open **Live app → Web**, load the Flutter address and wait for **Connected**. Use **Pick element** or right-click a widget. Check its Dart location and submit a note. **Record flow** captures transitions between routes in the project's flow. This bridge works only inside the local dashboard and supplies widget metadata without an automatic canvas screenshot. The standalone mobile setup below uses a separate pairing flow.
 
@@ -30,14 +30,16 @@ Open **Live app → Web**, load the Flutter address and wait for **Connected**. 
 1. In your project, set up tapnote and start it (see the [main README](https://github.com/jeromeestebanofficial/tapnote#readme)):
 
    ```bash
-   npx tapnote init
-   npx tapnote
+   tapnote init
+   tapnote start --open
    ```
 
-2. Add the package:
+2. Add the local package to the existing `dependencies` in `pubspec.yaml`. Adjust the path relative to your app, then run `flutter pub get`.
 
-   ```bash
-   flutter pub add tapnote_flutter
+   ```yaml
+   dependencies:
+     tapnote_flutter:
+       path: ../tapnote/packages/tapnote_flutter
    ```
 
    It goes in `dependencies` because `lib/` imports it. Outside debug builds `Tapnote` only returns its child.
@@ -56,7 +58,7 @@ Open **Live app → Web**, load the Flutter address and wait for **Connected**. 
 
    Already have a `builder`? Wrap its result: `builder: (c, child) => Tapnote(child: myBuilder(c, child))`.
 
-4. Pair once per device. On your computer run `npx tapnote pair` (or click **Devices** in the Inbox), then tap the yellow bubble in the app and type the code.
+4. Pair once per device. On your computer run `tapnote pair` (or click **Devices** in the Inbox), then tap the yellow bubble in the app and type the code.
 
 ## Use
 
@@ -73,12 +75,12 @@ The note gets the nearest widget created in your own code (not inside Flutter or
 | Windows, macOS or Linux desktop | `127.0.0.1:4711` | found by itself |
 | iOS simulator | `127.0.0.1:4711` | found by itself |
 | Android emulator | `10.0.2.2:4711` | found by itself |
-| Android phone on USB | `127.0.0.1:4711` | run `npx tapnote android` (adb reverse) after plugging it in |
-| Any phone on the same Wi-Fi | `192.168.x.x:4711` | start tapnote with `npx tapnote start --lan`; `tapnote pair` shows the address |
+| Android phone on USB | `127.0.0.1:4711` | run `tapnote android` (adb reverse) after plugging it in |
+| Any phone on the same Wi-Fi | `192.168.x.x:4711` | start tapnote with `tapnote start --lan`; `tapnote pair` shows the address |
 
 You can also set it with `Tapnote(address: '...')` or `--dart-define=TAPNOTE_ADDRESS=...`. The app remembers the last address that worked.
 
-**LAN mode** sends notes over plain HTTP on your network. Only paired devices can use it, and a device key can only add notes and read the flow. Use it on networks you trust. `npx tapnote devices` lists paired devices; `npx tapnote devices --revoke <id>` removes one.
+**LAN mode** sends notes over plain HTTP on your network. Only paired devices can use it, and a device key can only add notes and read the flow. Use it on networks you trust. `tapnote devices` lists paired devices; `tapnote devices --revoke <id>` removes one.
 
 ## Notes
 

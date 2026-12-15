@@ -26,4 +26,11 @@ describe('temporary preview origin', () => {
     const daemonPort = Number(new URL(project.candidate()).port);
     expect(await project.temporaryOrigin(daemonPort)).toBe(project.candidate(1));
   });
+
+  it('skips long contiguous reservations after trying adjacent ports', async () => {
+    const project = runner();
+    const base = Number(new URL(project.candidate()).port);
+    project.candidate = (offset = 0) => `http://127.0.0.1:${offset < 400 ? 4711 : base}`;
+    expect(await project.temporaryOrigin(4711)).toBe(`http://127.0.0.1:${base}`);
+  });
 });

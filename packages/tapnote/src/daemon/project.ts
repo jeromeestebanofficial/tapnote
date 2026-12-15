@@ -8,6 +8,7 @@ import { spawn } from 'cross-spawn';
 import { TapnoteError } from '../core/errors.js';
 import { readJson } from '../core/fs.js';
 import { killTree } from '../runner/runner.js';
+import { prepareNextPicker } from './next-picker.js';
 
 export async function detectApp(root: string) {
   const dirs = [root, join(root, 'app'), join(root, 'web'), join(root, 'frontend')];
@@ -35,6 +36,7 @@ function free(url: URL) {
 }
 
 export class ProjectRunner {
+  private removePicker?: () => void;
   private child?: ChildProcess;
   private watchers: FSWatcher[] = [];
   private timer?: NodeJS.Timeout;
@@ -67,8 +69,10 @@ export class ProjectRunner {
    * process holds the port, so a single fixed port would never start for some projects.
    */
   async temporaryOrigin(daemonPort: number) {
-    for (let offset = 0; offset < 200; offset++) {
-      const origin = this.candidate(offset);
+    // Try the adjacent port first, then spread probes across the range. Windows
+    // can reserve hundreds of consecutive ports in a single block.
+    for (let attempt = 0; attempt < 200; attempt++) {
+      const origin = this.candidate(attempt < 2 ? attempt : (attempt - 1) * 503);
       if (Number(new URL(origin).port) !== daemonPort && (await free(new URL(origin)))) return origin;
     }
     return this.candidate();
@@ -83,6 +87,12 @@ export class ProjectRunner {
       auto: this.auto,
       error: this.error,
       managed: !!this.child,
+      nextPicker:
+        this.app?.kind === 'Next.js' && this.child
+          ? this.removePicker
+            ? 'automatic'
+            : 'existing'
+          : undefined,
     };
   }
   async start(origins: string[], port: number) {
@@ -138,8 +148,11 @@ export class ProjectRunner {
             url.port,
             ...(app.kind === 'Vite' ? ['--strictPort'] : []),
           ];
+      const next = app.kind === 'Next.js';
+      if (next) this.removePicker = prepareNextPicker(app.cwd);
       const child = spawn(flutter ? 'flutter' : 'npm', args, {
         cwd: app.cwd,
+        env: next ? { ...process.env, PORT: url.port, NEXT_PUBLIC_TAPNOTE_PORT: String(port) } : process.env,
         windowsHide: true,
         detached: process.platform !== 'win32',
         stdio: ['pipe', 'pipe', 'pipe'],
@@ -178,7 +191,7 @@ export class ProjectRunner {
         let ok = false;
         try {
           const response = await fetch(origin, { signal: AbortSignal.timeout(1800), redirect: 'manual' });
-          ok = response.status < 400;
+          ok = response.status < 400 || (next && response.status === 404);
           await response.body?.cancel();
         } catch {}
         if (this.child !== child || this.state !== 'starting') return;
@@ -193,6 +206,7 @@ export class ProjectRunner {
       this.probe = setTimeout(probe, 600);
       return this.status();
     } catch (e) {
+      this.cleanup();
       this.state = 'error';
       this.temporary = '';
       this.error = e instanceof TapnoteError ? e.message : 'Unable to launch project.';
@@ -275,6 +289,12 @@ export class ProjectRunner {
     clearTimeout(this.probe);
     for (const watcher of this.watchers) watcher.close();
     this.watchers = [];
+    try {
+      this.removePicker?.();
+    } catch {
+      this.error = 'Could not remove the temporary Next.js picker file.';
+    }
+    this.removePicker = undefined;
     this.dirty = false;
   }
   stop() {

@@ -1,26 +1,26 @@
 # tapnote
 
 [![CI](https://github.com/jeromeestebanofficial/tapnote/actions/workflows/ci.yml/badge.svg)](https://github.com/jeromeestebanofficial/tapnote/actions/workflows/ci.yml)
-[![npm](https://img.shields.io/npm/v/tapnote.svg)](https://www.npmjs.com/package/tapnote)
-[![pub.dev](https://img.shields.io/pub/v/tapnote_flutter.svg)](https://pub.dev/packages/tapnote_flutter)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Point at any element in your running app, say what should happen, and your AI coding agent builds it.**
 
-tapnote runs next to your app while you develop. You right-click a button (or long-press it on a phone), write a note like *"ask for confirmation before charging the card"*, and the note joins a queue. Claude Code, Codex or another agent works through the queue one note at a time, with the exact component, file and line attached. When one note is done, it starts the next.
+tapnote runs next to your app while you develop. You right-click a button (or long-press it on a phone), write a note like *"ask for confirmation before charging the card"*, and the note joins a queue. Claude Code, Codex or another agent works through the queue one note at a time, with the selected element and available component, file and line information. When one note is done, it starts the next.
 
 tapnote also keeps a **flow map** of your app (`.tapnote/flow.json`): which pages exist and how users move between them. Your agent reads it before changing code, so every change fits the flow you agreed on.
 
 > **Early release (v0.1).** The CLI, daemon, MCP server, background runner, Inbox and Flow Studio are stable enough for daily use. Expect breaking changes before 1.0. See the [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 
+[Install Tapnote](#install-tapnote-from-source) · [Choose your framework](#choose-your-project) · [Send a note](#send-your-first-note) · [Troubleshooting](#troubleshooting)
+
 ## Packages
 
-| Package | Registry | What it is |
-|---|---|---|
-| [`tapnote`](packages/tapnote) | [npm](https://www.npmjs.com/package/tapnote) | CLI, daemon, MCP server, background runner and the web dashboard |
-| [`@tapnote/web`](packages/adapter-web) | [npm](https://www.npmjs.com/package/@tapnote/web) | Vite plugin, Next.js helper and Babel plugin for web apps |
-| [`@tapnote/react-native`](packages/adapter-react-native) | [npm](https://www.npmjs.com/package/@tapnote/react-native) | Picker for React Native and Expo development builds |
-| [`tapnote_flutter`](packages/tapnote_flutter) | [pub.dev](https://pub.dev/packages/tapnote_flutter) | Picker for Flutter debug builds |
+| Package | What it is |
+|---|---|
+| [`tapnote`](packages/tapnote) | CLI, daemon, MCP server, background runner and the web dashboard |
+| [`@tapnote/web`](packages/adapter-web) | Vite plugin, Next.js helper and Babel plugin for web apps |
+| [`@tapnote/react-native`](packages/adapter-react-native) | Picker for React Native and Expo development builds |
+| [`tapnote_flutter`](packages/tapnote_flutter) | Picker for Flutter debug builds |
 
 ---
 
@@ -29,93 +29,268 @@ tapnote also keeps a **flow map** of your app (`.tapnote/flow.json`): which page
 ```
  Your app (dev mode)            Your computer                        Your AI agent
 ┌────────────────────┐   ┌──────────────────────────────┐   ┌────────────────────┐
-│ tapnote adapter    │──▶│ tapnote daemon (npx tapnote) │◀─▶│ Claude Code        │
+│ tapnote adapter    │──▶│ tapnote daemon (tapnote)     │◀─▶│ Claude Code        │
 │ right-click / tap  │   │  • note queue, auto-next     │MCP│ Codex              │
 │ element + file:line│   │  • .tapnote/flow.json        │or │ any MCP agent      │
 │ + screenshot       │   │  • localhost only, token auth│CLI│                    │
 └────────────────────┘   └──────────────────────────────┘   └────────────────────┘
 ```
 
-Everything stays on your machine. tapnote never commits or pushes. You stay in charge of git.
-
-## Requirements
-
-- Node.js 22 or newer
-- An AI coding agent: [Claude Code](https://docs.claude.com/en/docs/claude-code), [Codex CLI](https://github.com/openai/codex), or any agent that supports MCP
+The queue and screenshots live on your machine. Your chosen coding agent may send project context to its provider. Review notes and attachments before submitting them.
 
 ## Getting started
 
-**1. Set up tapnote in your project** (once)
+### Install Tapnote from source
+
+This guide uses the current checkout. The packages are not yet available from the public registries. You need repository access, **Node.js 22+**, npm and **pnpm 11**. Install your app's own dependencies and toolchain as usual. You can collect notes without an agent. For code changes, sign in to Claude Code, Codex CLI or another MCP-compatible agent.
 
 ```bash
-cd my-app
-npx tapnote init
+git clone https://github.com/jeromeestebanofficial/tapnote.git
+cd tapnote
+pnpm install --frozen-lockfile
+pnpm build
+cd packages/tapnote
+npm link
+tapnote --version
 ```
 
-This creates a `.tapnote/` folder and detects your stack (React, Next.js, Vue, Svelte, Flutter, React Native, Expo, Swift, Android).
+Already have the checkout? Start with `pnpm install` in its root. Keep the checkout in place because `npm link` points the CLI at it. On Windows, you can skip `npm link` and use **Open tapnote.cmd** from the built checkout for dashboard tasks.
 
-**2. Connect your agent** (once per agent)
+### Choose your project
+
+Look at your app's `package.json` → `scripts.dev`. A React app running `next dev` uses the Next.js instructions. A React app running `vite` uses the Vite instructions.
+
+| Your app | What to add | How to launch |
+|---|---|---|
+| [Next.js App Router or Pages Router](#nextjs) | Nothing for a supported managed run | **Run project** |
+| [React, Vue, Svelte, Preact or vanilla JS with Vite](#vite) | Web adapter and one plugin in your Vite config | **Run project** or your dev server |
+| [Plain HTML or another web server](#plain-html-and-other-web-servers) | One development script and an allowed origin | Your local HTTP server |
+| [Flutter web](#flutter-web) | Flutter package and `TapnoteLive` | **Run project** |
+| [Flutter mobile or desktop](#flutter-mobile-and-desktop) | Flutter package and `Tapnote` | Debug build and pairing code |
+| [React Native or Expo](#react-native-and-expo) | React Native adapter and `<Tapnote>` | Development build and pairing code |
+| [Other apps](#other-apps) | Nothing | Inbox screenshot or text note |
+
+### Open your dashboard
+
+Choose **one** of these paths. Only run projects you trust. **Run project** executes the project's local build scripts.
+
+- **Windows launcher** — Open **Open tapnote.cmd**, select **your app folder**, then choose **Start or open** to initialize it and open the dashboard. Choose **Run project** instead if the app is ready for a managed launch.
+- **Terminal** — Run `tapnote init` once per project. Keep `tapnote start --open` running while you work.
 
 ```bash
-claude mcp add tapnote -- npx tapnote mcp
-codex mcp add tapnote -- npx tapnote mcp
+cd path/to/my-app
+tapnote init
+tapnote start --open
 ```
 
-**3. Every day, run three things**
+The folder containing `.tapnote/` is the project root. The examples below assume your app and the Tapnote checkout are sibling folders named `my-app/` and `tapnote/`. Adjust relative paths if your folders differ. Run setup commands in a second terminal.
+
+## Framework setup
+
+### Next.js
+
+**Automatic setup** works with Next.js client instrumentation. Tested with Next.js 16.1.6 and React 19.2.3 on both routers.
+
+1. Check that your app has a dev script starting with `next dev`. Stop any separately started copy of that server so Tapnote can launch it.
+2. In **Live app → Web**, click **Run project**. Wait for **Picker installed** and **Connected**.
+3. Click **Pick element**, then click a button or heading in the preview. The floating form should open. [Send your first note](#send-your-first-note).
+
+No adapter install or layout edit is needed for this path. Tapnote temporarily creates `instrumentation-client.js` beside `app/` or `pages/`, including under `src/`. It loads the picker only inside a development frame. Click **Stop** before committing to remove the unchanged file. If you edit it, Tapnote keeps it.
+
+**Manual setup** is useful if you already have a client instrumentation file, your Next.js version lacks that hook, or you want picking in a standalone browser tab. Tapnote leaves existing instrumentation alone.
+
+1. [Build the web adapter archive](#build-adapter-archives). From your Next.js app folder, install it as a regular dependency because your layout imports it during production builds.
+
+   ```bash
+   npm install ../tapnote/dist/tapnote-web-0.1.0.tgz
+   ```
+
+2. Wrap your existing config in `next.config.mjs`. Keep your current options.
+
+   ```js
+   import { withTapnote } from '@tapnote/web/next';
+
+   const nextConfig = { /* existing options */ };
+   export default withTapnote(nextConfig);
+   ```
+
+3. Import the component in the server-rendered root layout (`app/layout.tsx` or `src/app/layout.tsx`) or in `pages/_document.tsx`. Place it inside the layout's `<head>` or the Pages Router's `<Head>`.
+
+   ```tsx
+   import { TapnoteScript } from '@tapnote/web/next';
+
+   // Inside the existing head
+   <TapnoteScript />
+   ```
+
+4. Restart `npm run dev`. The wrapper registers localhost and 127.0.0.1 on port 3000 or `PORT`. For a different fixed port, use `withTapnote(nextConfig, { port: 3001 })`. [Open the running app](#open-a-server-you-started-yourself).
+
+### Vite
+
+For **React, Vue, Svelte, Preact or vanilla JS** served by Vite, [build the web adapter archive](#build-adapter-archives), then run this in the app folder.
 
 ```bash
-npm run dev        # your app, as usual (or flutter run, npx expo start…)
-npx tapnote        # the tapnote daemon
-claude             # then say: "work through the tapnote queue"
+npm install -D ../tapnote/dist/tapnote-web-0.1.0.tgz
 ```
 
-Or let tapnote start your app for you. Turn on **autorun** once per project:
+In `vite.config.ts` or `vite.config.js`, import `tapnote` and add `tapnote()` to the existing plugin list. Keep the rest of your config. For example, a React config looks like this.
 
-```bash
-npx tapnote autorun on   # Flutter, Vite or Next.js apps
-```
-
-From then on, `npx tapnote` starts your dev server, opens **Live app** in your browser with the running app inside, and adds the pages it finds in your routes to **Flow**. The terminal tells you when the app is ready, or why it stopped. Skip it once with `npx tapnote --no-run-project`, or turn it off with `npx tapnote autorun off`. The setting is saved in your user profile, not in the project, because it runs the project's dev script: a repository you clone can never turn it on for you. Set `BROWSER=none` to print the link instead of opening a tab.
-
-**4. Leave notes**
-
-Open the **Inbox** in your browser with `npx tapnote open` (or click the Inbox link that `npx tapnote` prints). It shows every note live: what is queued, what the agent is doing right now, questions waiting for you and what changed. You can add notes, answer questions, reorder, retry and delete there.
-
-**In your web app** (React, Vue, Svelte or plain HTML), add the Vite plugin from [`@tapnote/web`](packages/adapter-web/README.md):
-
-```js
-// vite.config.js
+```ts
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
 import { tapnote } from '@tapnote/web/vite';
-export default { plugins: [tapnote() /* , react(), vue(), … */] };
+
+export default defineConfig({
+  plugins: [tapnote(), react()],
+});
 ```
 
-Then hold **Alt and right-click** any element in your running app (or click the yellow bubble), write what should happen and press **Ctrl + Enter**. The note carries the component name, the source file and line, a CSS selector and a screenshot. Next.js and other setups: see the [`@tapnote/web` README](packages/adapter-web/README.md).
+| Framework | Plugin list using your existing framework import |
+|---|---|
+| React | `[tapnote(), react()]` |
+| Vue | `[tapnote(), vue()]` |
+| Svelte | `[tapnote(), svelte()]` |
+| Preact | `[tapnote(), preact()]` |
+| Vanilla JS or HTML served by Vite | `[tapnote()]` |
 
-**In your Flutter app**, add [`tapnote_flutter`](packages/tapnote_flutter/README.md) and wrap the app in debug builds:
+Restart Vite after changing the config. Use **Live app → Run project** if the dev script starts with `vite`, or run `npm run dev` and [open the server yourself](#open-a-server-you-started-yourself). The plugin adds the development overlay, registers the server origin and tags JSX/TSX elements with source locations. You don't need a second script tag.
+
+### Plain HTML and other web servers
+
+Use this for static HTML, server-rendered templates, or React and Vue apps that do not use Vite or Next.js. You only need a local HTTP server and a way to add a script to the development page.
+
+1. Serve your site's **public folder** locally. For a plain site with `public/index.html` and Python 3 installed, run this from the app folder. Avoid serving the project root containing `.tapnote/`.
+
+   ```bash
+   python -m http.server 8080 --bind 127.0.0.1 --directory public
+   ```
+
+2. In `.tapnote/config.json`, add your **app origin** to `allowedOrigins`. Preserve other settings and trusted entries. For this example, the relevant field looks like this.
+
+   ```json
+   {
+     "allowedOrigins": ["http://127.0.0.1:8080"]
+   }
+   ```
+
+3. Add this tag before `</body>` in your **development-only** HTML or template. Use the **Tapnote daemon port** here (default `4711`). Keep `crossorigin="anonymous"`. Exclude the tag from production.
+
+   ```html
+   <script src="http://127.0.0.1:4711/tapnote.js" crossorigin="anonymous" async></script>
+   ```
+
+4. [Open the running app](#open-a-server-you-started-yourself) at `http://127.0.0.1:8080`. Opening the HTML file directly with `file://` won't work.
+
+Optional attribution helps an agent find the right template when there is no framework metadata.
+
+```html
+<button data-tapnote-component="PayButton" data-tapnote-source="public/index.html:42">
+  Pay now
+</button>
+```
+
+### Open a server you started yourself
+
+After adding an origin, reload the dashboard so the browser allows the preview. Choose **Live app → Web**, enter the app URL and click **Open**. Wait for **Connected**, then use **Pick element**. In a standalone tab with the manual overlay, hold **Alt** and right-click an element or use the yellow bubble.
+
+### Flutter web
+
+Add the local Flutter package under the existing `dependencies` in `pubspec.yaml`. Adjust the path relative to that file if your Flutter app lives in a subfolder. Then run `flutter pub get`.
+
+```yaml
+dependencies:
+  tapnote_flutter:
+    path: ../tapnote/packages/tapnote_flutter
+```
+
+For a GoRouter app, import `package:flutter/foundation.dart` and `package:tapnote_flutter/tapnote_flutter.dart`. In your root widget's `build` method, use the same router for the app and the inspector.
 
 ```dart
-MaterialApp(builder: (context, child) => Tapnote(child: child!), ...)
+final app = MaterialApp.router(routerConfig: router);
+if (!kDebugMode || !kIsWeb) return app;
+return TapnoteLive(
+  package: 'my_app', // name from pubspec.yaml
+  sourceRoot: 'lib', // use 'app/lib' if .tapnote is above app/
+  port: const int.fromEnvironment('TAPNOTE_PORT', defaultValue: 4711),
+  router: router.routerDelegate,
+  path: () => router.state.uri.path,
+  child: app,
+);
 ```
 
-Pair once per device: run `npx tapnote pair` (or click **Devices** in the Inbox) and type the code in the app. The same dialog lists paired devices and removes them. Then tap the yellow bubble (or long-press with two fingers, or Alt+Shift+T on a desktop) and tap any widget. The note carries the widget, its file and line, the page and a screenshot. Phones on USB: `npx tapnote android`; phones on Wi-Fi: `npx tapnote start --lan`.
+Click **Run project**. Tapnote passes its port to Flutter. Wait for **Connected**, then pick a widget. See [Flutter web setup](packages/tapnote_flutter/README.md#flutter-web-in-live-app) if you start Flutter yourself.
 
-**In React Native or Expo**, wrap your app in [`<Tapnote>`](packages/adapter-react-native/README.md), tap the bubble and enter a pairing code from **Devices**. Tap the bubble again to pick an element.
+### Flutter mobile and desktop
 
-**For any other app**, choose **+ Screenshot** in the Inbox or paste an image into the note. Drag a box and choose **Attach**. The browser sends only the selected region when you submit the note. Add the source file or component manually if you know it.
+Add the same [Flutter package](#flutter-web) and import `package:tapnote_flutter/tapnote_flutter.dart`. In your existing `MaterialApp`, wrap the child with the picker. If you already have a builder, wrap its result.
 
-You can also add notes from the terminal:
+```dart
+builder: (context, child) => Tapnote(child: child!),
+```
+
+Run `flutter run` in debug mode. Open **Devices** in the dashboard, tap the yellow bubble in the app and enter the pairing code. Tap the bubble again and select a widget. See [Flutter device setup](packages/tapnote_flutter/README.md#setup) for USB, Wi-Fi and emulator addresses.
+
+### React Native and Expo
+
+[Build the React Native adapter archive](#build-adapter-archives), then install it from your app folder.
 
 ```bash
-npx tapnote add "Ask for confirmation before charging the card" --file src/Order.tsx:88 --component PayButton
-npx tapnote add "Add a Split bill button" --next      # put it at the front of the queue
+npm install ../tapnote/dist/tapnote-react-native-0.1.0.tgz
 ```
 
-Your agent picks them up one by one. If a note is unclear, the agent asks instead of guessing. The note waits for your answer and the queue keeps moving:
+Wrap your existing app at the entry point. In Expo Router, wrap the root layout's `<Slot />` or navigator instead of `<App />`.
+
+```tsx
+import { Tapnote } from '@tapnote/react-native';
+import App from './App';
+
+export default function Root() {
+  return <Tapnote><App /></Tapnote>;
+}
+```
+
+Start your development build as usual. In the dashboard, open **Devices**. Tap **T** in your app, confirm the address and enter the six-digit code. Tap **T** again to pick an element. See [React Native and Expo setup](packages/adapter-react-native/README.md#usage) for device networking and optional screenshots.
+
+### Other apps
+
+Use **Inbox → + Screenshot** or paste an image. Drag a box, choose **Attach**, and add the file or component if known. This works without an adapter. For Android devices you can also [annotate a mirrored screen](#android).
+
+### Build adapter archives
+
+Only the Vite, manual Next.js and React Native instructions need these archives. Run the command for your adapter from the **Tapnote checkout root**. Each command builds and packs the adapter locally without publishing it.
 
 ```bash
-npx tapnote list
-npx tapnote reply 12 "Use a dialog, not a bottom sheet"
+# React, Vue, Svelte, Preact, vanilla Vite or manual Next.js
+pnpm --dir packages/adapter-web pack --pack-destination ../../dist
+
+# React Native or Expo
+pnpm --dir packages/adapter-react-native pack --pack-destination ../../dist
 ```
+
+Use the filename printed by the command if its version differs from the examples. Keep the archive accessible to everyone who installs your app. For a shared repo, you can copy it into an app-local `vendor/` folder and install from there.
+
+## Send your first note
+
+If you want to test capture without editing files, pause the queue before submitting.
+
+1. In **Live app**, wait for **Connected**. Choose **Pick element** and click a visible button. On mobile, use the paired picker.
+2. Check the highlighted element and any attached screenshot. Try *“Disable Save while the request is pending, and show an error if it fails.”* Choose **Add to queue** or press **Ctrl + Enter**.
+3. Open **Show queue** or **Inbox**. A queued note confirms capture works.
+4. To have an agent edit the code, open **Agents** and select **Connect & auto-run** for Codex or **Start worker** for a configured worker such as Claude Code. Wait for **Listening** and resume the queue if paused. Check **Needs answer** for questions and **Done** for results. [More agent options](#two-ways-to-run-your-agent).
+
+For everyday use, `tapnote start --run-project` launches a supported project and opens Live App. Run `tapnote autorun on` once to make that the default for this project. Skip one launch with `tapnote start --no-run-project` or disable it with `tapnote autorun off`.
+
+### Troubleshooting
+
+| What you see | What to check |
+|---|---|
+| Package lookup returns 404 | Use the [source installation](#install-tapnote-from-source) and local adapters. Run `tapnote --version` to check the linked CLI. |
+| “Choose an origin” | Match the app's scheme, host and port exactly. `localhost` and `127.0.0.1` are different origins. Omit paths and trailing slashes. Reload the dashboard after changes. |
+| Preview loads but **Pick element** stays disabled | Check the framework steps above. Restart the dev server after setup. For manual HTML, verify the script uses the daemon port and includes `crossorigin`. |
+| Next.js reports an external server | Stop that server and use **Run project**, or follow the manual Next.js setup. |
+| The page refuses to load in a frame | Use the manual overlay in a standalone development tab if permitted by the app's security policy. |
+| A note has a selector but no file or line | Source metadata varies by framework and compiler. Add the file path in the note or use the optional HTML attributes above. |
+| A note stays queued | Check that the queue is running and an agent is **Listening**. A registered or idle MCP connection alone does not process notes. |
 
 ## Live App Studio
 
@@ -133,11 +308,7 @@ On Windows open **Open tapnote.cmd**, browse to a trusted project folder and cli
 
 Tapnote uses the first configured local HTTP origin on a nonprivileged port. Projects with no configured origins get a temporary loopback origin while the server runs. **Stop** only stops a server Tapnote launched. An existing external server keeps its own reload controls. **Auto-refresh** batches edits in watched source directories and waits for running notes to finish. Flutter previews reload after a successful rebuild. Turn it off to avoid losing unsaved input during edits.
 
-For a manually started server, follow these steps.
-
-1. Start your dev server with [@tapnote/web](packages/adapter-web/README.md). If needed, add its exact origin (for example `http://localhost:5173`) to `allowedOrigins` in `.tapnote/config.json`. Reload the dashboard after adding an origin.
-2. Choose the address and click **Open**. Use **Desktop**, **Tablet** or **Mobile** to change the app's CSS viewport. These sizes use the current browser engine.
-3. Once connected, right-click an element or choose **Pick element** and click it. Write your note and send it. The overlay includes source information when available.
+For a manually started server, follow the [framework setup](#framework-setup) and [open its URL](#open-a-server-you-started-yourself).
 
 Switching to Inbox, Flow or Android keeps the same web preview loaded, including its current route, scroll position and unsent form input. Live App remembers the last allowed URL per project in this browser, including navigation reported by the overlay. Reloading the dashboard or reopening it at the same address restores that route in a fresh preview. **Close** forgets it. Removing the origin from the allowlist or losing dashboard authorization also unloads the preview.
 
@@ -189,9 +360,16 @@ Worker startup is explicit. An open dashboard alone does not start a paid agent.
 
 ## Two ways to run your agent
 
+To connect a chat session manually, run the command for your agent from the app folder. On Windows, replace the final `tapnote mcp` with `cmd /c tapnote mcp`. Reopen the project in the agent and approve the connection if prompted.
+
+```bash
+claude mcp add tapnote -- tapnote mcp
+codex mcp add tapnote -- tapnote mcp
+```
+
 | | **Open session** (recommended) | **Background** |
 |---|---|---|
-| Start | `claude`, then *"work through the tapnote queue"* | `npx tapnote run` (or `--worker codex`) |
+| Start | `claude`, then *"work through the tapnote queue"* | `tapnote run` (or `--worker codex`) |
 | How | One agent session keeps calling `next_note` | A fresh `claude -p` / `codex exec` process per note |
 | Best for | Watching and steering each change | Leaving it to work while you test |
 | Note | Long sessions grow; restart it now and then | The agent edits without asking. Review the changes in git. |
@@ -214,6 +392,15 @@ The background worker commands live in `.tapnote/config.json` and can be changed
 The note prompt is written to the worker's standard input.
 
 ## CLI
+
+With Tapnote running, use another terminal in your app folder to add notes, check progress or answer a question. Replace `12` with the waiting note's ID.
+
+```bash
+tapnote add "Ask for confirmation before charging the card" --file src/Order.tsx:88 --component PayButton
+tapnote add "Add a Split bill button" --next
+tapnote list
+tapnote reply 12 "Use a dialog"
+```
 
 | Command | What it does |
 |---|---|
