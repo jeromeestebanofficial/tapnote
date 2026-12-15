@@ -1,0 +1,26 @@
+name: tapnote_flutter
+description: >-
+  tapnote for Flutter apps: in a debug build, point at any widget, say what should change,
+  and your AI coding agent gets the note with the widget's source line and a screenshot.
+version: 0.1.0
+homepage: https://github.com/jeromeestebanofficial/tapnote
+repository: https://github.com/jeromeestebanofficial/tapnote/tree/main/packages/tapnote_flutter
+issue_tracker: https://github.com/jeromeestebanofficial/tapnote/issues
+topics: [ai, debugging, developer-tools]
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.24.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  shared_preferences: ^2.3.0
+  web: ^1.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^5.0.0
+
+flutter:

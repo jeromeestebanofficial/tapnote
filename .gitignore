@@ -1,0 +1,31 @@
+node_modules/
+dist/
+coverage/
+*.log
+*.tsbuildinfo
+.DS_Store
+Thumbs.db
+.env
+.env.*
+
+# tapnote's own runtime files when dogfooding
+.tapnote/notes/
+.tapnote/shots/
+.tapnote/runtime.json
+.tapnote/devices.json
+
+# Flutter package
+.dart_tool/
+packages/tapnote_flutter/build/
+packages/tapnote_flutter/pubspec.lock
+
+# copied in by prepack
+packages/tapnote/README.md
+packages/tapnote/LICENSE
+
+# temporary example apps made by @tapnote/web tests
+packages/adapter-web/test/.tmp-*
+
+# maintainer-local notes and trials against private apps
+docs/HANDOFF.md
+scripts/flutter-trial/

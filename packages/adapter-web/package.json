@@ -1,0 +1,91 @@
+{
+  "name": "@tapnote/web",
+  "version": "0.1.0",
+  "description": "tapnote for web apps: Alt + right-click any element in your dev server to leave a note for your AI coding agent. Vite plugin, Next.js helper and a Babel plugin for source locations.",
+  "keywords": [
+    "tapnote",
+    "vite-plugin",
+    "nextjs",
+    "babel-plugin",
+    "react",
+    "vue",
+    "svelte",
+    "ai"
+  ],
+  "homepage": "https://github.com/jeromeestebanofficial/tapnote/tree/main/packages/adapter-web#readme",
+  "bugs": {
+    "url": "https://github.com/jeromeestebanofficial/tapnote/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeromeestebanofficial/tapnote.git",
+    "directory": "packages/adapter-web"
+  },
+  "license": "MIT",
+  "author": "Jerome Esteban (https://github.com/jeromeestebanofficial)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./vite": {
+      "types": "./dist/vite.d.ts",
+      "default": "./dist/vite.js"
+    },
+    "./babel": {
+      "types": "./dist/babel.d.ts",
+      "default": "./dist/babel.js"
+    },
+    "./next": {
+      "types": "./dist/next.d.ts",
+      "default": "./dist/next.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "next": ">=13",
+    "react": ">=18",
+    "vite": ">=5"
+  },
+  "peerDependenciesMeta": {
+    "next": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "vite": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@babel/core": "^8.1.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}

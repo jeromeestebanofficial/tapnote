@@ -1,0 +1,934 @@
+// tapnote web overlay. The daemon serves this at /tapnote.js with `window.__TAPNOTE__` set above it.
+// Alt + right-click an element (or click the bubble, or press Alt+Shift+T, then click) to leave a note.
+(() => {
+  const settings = window.__TAPNOTE__;
+  delete window.__TAPNOTE__;
+  if (!settings || window.__tapnoteLoaded) return;
+  window.__tapnoteLoaded = true;
+  const { url: API, token } = settings;
+
+  /* ------------------------------------------------------------ helpers */
+
+  const api = async (path, init = {}) => {
+    const res = await fetch(API + path, {
+      ...init,
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', ...init.headers },
+    });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body?.error?.message || `tapnote daemon answered ${res.status}`);
+    return body;
+  };
+
+  const h = (tag, attrs = {}, ...kids) => {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (v == null || v === false) continue;
+      if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else node.setAttribute(k, v === true ? '' : v);
+    }
+    for (const kid of kids.flat()) if (kid != null) node.append(kid);
+    return node;
+  };
+
+  /* ---------------------------------------------- what was picked: source */
+
+  const parseLoc = (value) => {
+    const m = /^(.*?):(\d+)(?::(\d+))?$/.exec(value || '');
+    if (!m) return value ? { file: value } : undefined;
+    const loc = { file: m[1] };
+    if (Number(m[2]) > 0) loc.line = Number(m[2]);
+    if (Number(m[3]) > 0) loc.column = Number(m[3]);
+    return loc;
+  };
+
+  const fiberOf = (el) => {
+    for (const key of Object.keys(el)) if (key.startsWith('__reactFiber$')) return el[key];
+    return null;
+  };
+  const fnName = (type) => {
+    if (!type || typeof type === 'string') return null;
+    const name = type.displayName || type.name || type.render?.displayName || type.render?.name;
+    return name && !/^_+$/.test(name) ? name : null;
+  };
+
+  function react(el) {
+    const fiber = fiberOf(el);
+    if (!fiber) return null;
+    let source;
+    let component;
+    for (let f = fiber, i = 0; f && i < 60; f = f.return, i++) {
+      if (!source && f._debugSource?.fileName) {
+        source = { file: f._debugSource.fileName, line: f._debugSource.lineNumber || undefined };
+        if (f._debugSource.columnNumber) source.column = f._debugSource.columnNumber;
+      }
+      if (!component) component = fnName(f.type);
+      if (source && component) break;
+    }
+    return { component, source };
+  }
+
+  function vue(el) {
+    for (let n = el; n; n = n.parentElement) {
+      const inst = n.__vueParentComponent;
+      if (inst) {
+        const t = inst.type || {};
+        const file = t.__file;
+        const name =
+          t.__name ||
+          t.name ||
+          (file
+            ? file
+                .split(/[\\/]/)
+                .pop()
+                .replace(/\.vue$/, '')
+            : null);
+        return { component: name || undefined, source: file ? { file } : undefined };
+      }
+      const vm = n.__vue__; // Vue 2
+      if (vm) {
+        const o = vm.$options || {};
+        return { component: o.name || o._componentTag, source: o.__file ? { file: o.__file } : undefined };
+      }
+    }
+    return null;
+  }
+
+  function svelte(el) {
+    for (let n = el; n; n = n.parentElement) {
+      const loc = n.__svelte_meta?.loc;
+      if (loc?.file) {
+        // Svelte 4 counts lines from 0 (its loc has `char`); Svelte 5 counts from 1.
+        const line = 'char' in loc ? loc.line + 1 : loc.line;
+        const source = { file: loc.file };
+        if (line > 0) source.line = line;
+        if (loc.column >= 0) source.column = loc.column + 1;
+        return {
+          component: loc.file
+            .split(/[\\/]/)
+            .pop()
+            .replace(/\.svelte$/, ''),
+          source,
+        };
+      }
+    }
+    return null;
+  }
+
+  function cssSelector(el) {
+    const parts = [];
+    for (let n = el; n && n.nodeType === 1 && n !== document.documentElement; n = n.parentElement) {
+      if (n.id && document.querySelectorAll(`#${CSS.escape(n.id)}`).length === 1) {
+        parts.unshift(`#${CSS.escape(n.id)}`);
+        break;
+      }
+      let part = n.localName;
+      const same = n.parentElement
+        ? [...n.parentElement.children].filter((c) => c.localName === n.localName)
+        : [];
+      if (same.length > 1) part += `:nth-of-type(${same.indexOf(n) + 1})`;
+      parts.unshift(part);
+      if (parts.length >= 6) break;
+    }
+    return parts.join(' > ');
+  }
+
+  function describe(el) {
+    const target = { platform: 'web', selector: cssSelector(el) };
+    const tagged = el.closest('[data-tapnote-source]');
+    if (tagged) target.source = parseLoc(tagged.getAttribute('data-tapnote-source'));
+    const found = react(el) || vue(el) || svelte(el);
+    if (found?.component) target.component = found.component;
+    if (!target.source && found?.source) target.source = found.source;
+    if (!target.component) {
+      const name = tagged?.getAttribute('data-tapnote-component');
+      if (name) target.component = name;
+    }
+    return target;
+  }
+
+  /* ------------------------------------------------- screenshot of element */
+
+  // Draws the element into an SVG <foreignObject> with its computed styles inlined, then onto a canvas.
+  // Best effort: images from other origins taint the canvas, and then the note is sent without a picture.
+  async function screenshot(el, viewport = false) {
+    const rect = el.getBoundingClientRect();
+    if (!viewport && (rect.width < 2 || rect.height < 2)) return undefined;
+    const clone = el.cloneNode(true);
+    const inline = (src, dst) => {
+      const cs = getComputedStyle(src);
+      let text = '';
+      for (const prop of cs) text += `${prop}:${cs.getPropertyValue(prop)};`;
+      dst.setAttribute('style', text);
+      if (src instanceof HTMLInputElement || src instanceof HTMLTextAreaElement) {
+        dst.removeAttribute('value');
+        if (src instanceof HTMLTextAreaElement) dst.textContent = '';
+      }
+      const a = src.children;
+      const b = dst.children;
+      for (let i = 0; i < a.length && i < b.length; i++) inline(a[i], b[i]);
+    };
+    inline(el, clone);
+    for (const s of clone.querySelectorAll('script,iframe,tapnote-overlay')) s.remove();
+    clone.style.margin = '0';
+    if (viewport) {
+      clone.style.position = 'absolute';
+      clone.style.left = `${rect.left}px`;
+      clone.style.top = `${rect.top}px`;
+    }
+    const w = viewport ? innerWidth : Math.ceil(rect.width);
+    const hgt = viewport ? innerHeight : Math.ceil(rect.height);
+    const xml = new XMLSerializer().serializeToString(clone);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${hgt}"><foreignObject width="100%" height="100%">${xml}</foreignObject></svg>`;
+    const img = new Image();
+    img.decoding = 'sync';
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = reject;
+      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    });
+    const scale = Math.min(window.devicePixelRatio || 1, 2, (viewport ? 960 : 1600) / Math.max(w, hgt));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(hgt * scale));
+    const ctx = canvas.getContext('2d');
+    ctx.scale(scale, scale);
+    if (viewport) {
+      ctx.fillStyle = '#fff';
+      ctx.fillRect(0, 0, w, hgt);
+      ctx.fillStyle = getComputedStyle(document.documentElement).backgroundColor;
+      ctx.fillRect(0, 0, w, hgt);
+    }
+    ctx.drawImage(img, 0, 0);
+    let data = canvas.toDataURL('image/png');
+    if (data.length > 3_000_000) data = canvas.toDataURL('image/jpeg', 0.85);
+    return data.length > 5_000_000 ? undefined : data;
+  }
+
+  /* ----------------------------------------------------------------- UI */
+
+  const host = h('tapnote-overlay', { style: 'all:initial' });
+  const root = host.attachShadow({ mode: 'closed' });
+  root.append(
+    h(
+      'style',
+      {},
+      `
+:host{--bg:#0d0e11;--panel:#15171c;--panel2:#1b1e25;--panel3:#232733;--line2:#373d4b;--text:#e9ebef;--muted:#8e95a3;--dim:#626a79;--accent:#ffd24a;--ink:#1d1700;--red:#ff6b6b;
+  --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+.box{position:fixed;border:2px solid var(--accent);background:rgba(255,210,74,.08);border-radius:6px;pointer-events:none;z-index:2147483646;display:none}
+.box .tag{position:absolute;left:-2px;bottom:100%;margin-bottom:4px;background:var(--accent);color:var(--ink);font:700 11px var(--mono);padding:3px 7px;border-radius:5px;white-space:nowrap}
+.pop{position:fixed;z-index:2147483647;width:484px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:16px;box-shadow:0 16px 60px #0007;font:15px/1.45 var(--sans);display:none;color-scheme:dark}
+.pop.on{display:flex;flex-direction:column}
+.pop.on~.toast,.pop.on~.bubble{display:none}
+.pop{transform-origin:top left}
+.head{cursor:grab;touch-action:none;user-select:none}
+.head:active{cursor:grabbing}
+.err-msg{padding:0 16px 10px;overflow:auto;max-height:64px}
+.thumb{max-width:70px;max-height:40px;object-fit:contain;border-radius:4px}
+.body{overflow:auto;overscroll-behavior:contain;padding:0 16px 12px}
+.head,.actions{padding:12px 16px;flex:none}
+.scope{display:flex;gap:3px;background:var(--bg);padding:4px;border-radius:10px;margin-bottom:12px;flex-wrap:wrap}
+.scope button{flex:1;cursor:pointer;padding:7px 4px;white-space:nowrap;background:none;border:0;color:var(--muted);font:600 13px var(--sans);border-radius:7px}
+.scope button[aria-pressed=true]{background:var(--panel3);color:var(--accent);box-shadow:0 1px 4px #0005}
+.fields{display:grid;gap:9px;margin:10px 0}
+.fields label,.option{display:grid;gap:4px;font-size:13px;color:var(--text)}
+.fields input,.fields select{min-width:0;width:100%;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:9px;font:14px var(--sans)}
+.fields select{width:96px}
+.endpoint,.options{display:flex;align-items:center;gap:8px}
+.options{flex-wrap:wrap;gap:8px 16px;margin-top:10px}
+.option{display:flex;align-items:center;cursor:pointer}
+.option input{accent-color:var(--accent);margin:0}
+.pop :focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.actions{border-top:1px solid var(--line2);flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:420px){.actions .hint,.actions .ghost{display:none}.scope button{font-size:12px}.head,.actions{padding:9px 12px}.body{padding:0 12px 10px}}
+.head{display:flex;align-items:center;gap:8px}
+.comp{font:700 13px var(--mono);color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.x{margin-left:auto;width:28px;height:28px;border-radius:7px;border:0;background:none;color:var(--muted);font-size:18px;cursor:pointer}
+.x:hover{background:var(--panel3);color:var(--text)}
+.src{color:var(--muted);margin:2px 0 10px;font:12px var(--mono);word-break:break-all}
+textarea{display:block;width:100%;height:112px;min-height:70px;resize:vertical;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:10px;outline:none;font:inherit}
+textarea:focus{border-color:var(--accent)}
+textarea.err{border-color:var(--red)}
+.link{display:flex;align-items:center;gap:10px;margin:10px 0 12px;font-size:13px;color:var(--muted)}
+.link select{flex:1;min-width:0;background:var(--panel2);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:6px 8px;font:inherit}
+.actions{display:flex;align-items:center;gap:6px}
+.hint{margin-right:auto;color:var(--dim);font-size:12px}
+.kbd{font:600 11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--muted)}
+.btn{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);color:var(--text);font:600 13px var(--sans);white-space:nowrap;cursor:pointer}
+.btn:hover{border-color:var(--muted)}
+.btn.primary{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn:disabled{opacity:.6;cursor:default}
+.err-msg{color:var(--red);font-size:12.5px;margin-top:8px}
+.bubble{position:fixed;right:16px;bottom:16px;width:40px;height:40px;border-radius:50%;background:var(--accent);border:0;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:2147483645;cursor:pointer;display:grid;place-items:center;opacity:.85}
+.bubble:hover,.bubble.on{opacity:1}
+.bubble i{width:12px;height:12px;border-radius:3px;background:var(--ink)}
+.bubble.on i{border-radius:50%}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:10px;padding:9px 14px;font:13px var(--sans);z-index:2147483647;box-shadow:0 10px 30px rgba(0,0,0,.4)}
+.toast b{color:var(--accent)}
+`,
+    ),
+  );
+
+  const box = h('div', { class: 'box' }, h('span', { class: 'tag' }));
+  const comp = h('span', { class: 'comp' });
+  const src = h('div', { class: 'src' });
+  const text = h('textarea', {
+    placeholder: 'What should happen here?',
+    'aria-label': 'Note',
+    maxlength: 4000,
+  });
+  const field = (placeholder) =>
+    h('input', { type: 'text', placeholder, autocomplete: 'off', maxlength: 600 });
+  const visual = field('E.g. stack the buttons below 480px');
+  const behavior = field('E.g. disable Save while the request is pending');
+  const endpoint = field('/api/orders');
+  const method = h(
+    'select',
+    { 'aria-label': 'HTTP method' },
+    ...['Any', 'GET', 'POST', 'PUT', 'PATCH', 'DELETE'].map((v) => h('option', { value: v }, v)),
+  );
+  const data = field('E.g. orders table, unique order number per store');
+  const rules = field('E.g. only managers can issue refunds');
+  const verify = field('E.g. submitting twice creates one order');
+  const frontend = h(
+    'div',
+    { class: 'fields' },
+    h('label', {}, 'Layout & styling', visual),
+    h('label', {}, 'Interaction & states', behavior),
+  );
+  const backend = h(
+    'div',
+    { class: 'fields' },
+    h('label', { for: 'endpoint' }, 'API endpoint'),
+    h('div', { class: 'endpoint' }, method, endpoint),
+    h('label', {}, 'Data & constraints', data),
+    h('label', {}, 'Validation & permissions', rules),
+  );
+  endpoint.id = 'endpoint';
+  const tests = h('input', { type: 'checkbox' });
+  const attach = h('input', { type: 'checkbox', checked: true });
+  const attachment = h('label', { class: 'option' }, attach, 'Include screenshot');
+  const thumb = h('img', { class: 'thumb', alt: 'Selected element' });
+  attachment.append(thumb);
+  let scope;
+  const scopes = h(
+    'div',
+    { class: 'scope', role: 'group', 'aria-label': 'Change scope' },
+    ...['General', 'Frontend', 'Backend', 'Full stack'].map((name) =>
+      h('button', { type: 'button', onclick: () => choose(name) }, name),
+    ),
+  );
+  function choose(name) {
+    scope = name;
+    for (const button of scopes.children)
+      button.setAttribute('aria-pressed', String(button.textContent === scope));
+    frontend.hidden = scope !== 'Frontend' && scope !== 'Full stack';
+    backend.hidden = scope !== 'Backend' && scope !== 'Full stack';
+    verify.parentElement.hidden = scope === 'General';
+    text.placeholder = {
+      General: 'What should happen here?',
+      Frontend: 'What should this element look or feel like?',
+      Backend: 'What should the server do for this action?',
+      'Full stack': 'Describe the change from the UI through to the server.',
+    }[scope];
+  }
+  const bodyPanel = h(
+    'div',
+    { class: 'body' },
+    src,
+    scopes,
+    text,
+    frontend,
+    backend,
+    h('label', { class: 'fields' }, 'Acceptance criteria', verify),
+  );
+  const linkSel = h('select', { 'aria-label': 'Connect to page' });
+  const linkRow = h('label', { class: 'link' }, 'Connect to page ', linkSel);
+  const errMsg = h('div', { class: 'err-msg', hidden: true });
+  const btnNow = h('button', { class: 'btn', type: 'button', onclick: () => send('next') }, 'Send now');
+  const btnQueue = h(
+    'button',
+    { class: 'btn primary', type: 'button', onclick: () => send('normal') },
+    'Add to queue',
+  );
+  const pop = h(
+    'div',
+    { class: 'pop', role: 'dialog', 'aria-label': 'tapnote note' },
+    h(
+      'div',
+      { class: 'head' },
+      comp,
+      h('button', { class: 'x', type: 'button', title: 'Cancel', onclick: close }, '×'),
+    ),
+    bodyPanel,
+    errMsg,
+    h(
+      'div',
+      { class: 'actions' },
+      h(
+        'span',
+        { class: 'hint', title: 'Ctrl + Enter adds the note to the queue' },
+        h('span', { class: 'kbd' }, 'Ctrl ↵'),
+      ),
+      h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancel'),
+      btnNow,
+      btnQueue,
+    ),
+  );
+  bodyPanel.append(
+    linkRow,
+    h(
+      'div',
+      { class: 'options' },
+      h('label', { class: 'option' }, tests, 'Add regression tests'),
+      attachment,
+    ),
+  );
+  const bubble = h(
+    'button',
+    {
+      class: 'bubble',
+      type: 'button',
+      title: 'tapnote: pick an element (Alt+Shift+T)',
+      onclick: () => setPicking(!picking),
+    },
+    h('i'),
+  );
+  root.append(box, pop, bubble);
+
+  let picking = false;
+  let picked = null; // { el, target, shot }
+  let flowPages = [];
+
+  function label(target) {
+    return target.component || target.selector?.split(' > ').pop() || 'element';
+  }
+
+  function showBox(el, tag) {
+    const r = el.getBoundingClientRect();
+    Object.assign(box.style, {
+      display: 'block',
+      left: `${r.left - 3}px`,
+      top: `${r.top - 3}px`,
+      width: `${r.width + 6}px`,
+      height: `${r.height + 6}px`,
+    });
+    box.firstChild.textContent = tag;
+  }
+
+  function setPicking(on) {
+    picking = on;
+    studioStatus();
+    bubble.classList.toggle('on', on);
+    document.documentElement.style.cursor = on ? 'crosshair' : '';
+    if (!on && !picked) box.style.display = 'none';
+  }
+
+  function pageFor(path) {
+    const match = (route) => {
+      if (!route) return false;
+      const re = new RegExp(
+        `^${route.replace(/[.+*?^$()[\]{}|\\]/g, '\\$&').replace(/\/:[^/]+/g, '/[^/]+')}/?$`,
+      );
+      return re.test(path);
+    };
+    return flowPages.find((p) => match(p.route))?.id;
+  }
+
+  // Flutter paints many widgets on a single canvas. Ask its debug inspector
+  // for logical-pixel bounds and the widget creation site at the pointer.
+  function inspectPointer(event) {
+    const hit = window.__tapnoteFlutterPick?.(event.clientX, event.clientY);
+    if (!hit) return { el: event.target, target: describe(event.target) };
+    const { left, top, width, height } = hit.rect;
+    const rect = new DOMRect(left, top, width, height);
+    return { el: { getBoundingClientRect: () => rect }, target: hit.target };
+  }
+
+  // Flutter renders to a canvas. Keep only the selected widget from its debug preview.
+  async function captureTarget(el) {
+    if (el instanceof Element) return screenshot(el);
+    if (!window.__tapnoteFlutterPreview) return;
+    const { left, top, width, height } = el.getBoundingClientRect();
+    const w = innerWidth,
+      h = innerHeight;
+    const image = new Image();
+    const url = await window.__tapnoteFlutterPreview();
+    if (!url?.startsWith('data:image/png;base64,')) return;
+    image.src = url;
+    await image.decode();
+    const sx = image.width / w,
+      sy = image.height / h;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.min(image.width, Math.round(width * sx));
+    canvas.height = Math.min(image.height, Math.round(height * sy));
+    if (!canvas.width || !canvas.height) return;
+    canvas.getContext('2d').drawImage(image, -left * sx, -top * sy);
+    return canvas.toDataURL('image/png');
+  }
+  async function open(event) {
+    setPicking(false);
+    moved = null;
+    const { el, target } = inspectPointer(event);
+    const path = here();
+    picked = { el, target, shot: undefined, path };
+    studioStatus();
+    attachment.hidden = true;
+    attach.checked = el instanceof Element;
+    tests.checked = false;
+    for (const input of [visual, behavior, endpoint, data, rules, verify]) input.value = '';
+    method.value = 'Any';
+    choose('General');
+    // Take the picture before the overlay covers anything.
+    captureTarget(el)
+      .then((shot) => {
+        if (picked?.el === el && shot) {
+          picked.shot = shot;
+          thumb.src = shot;
+          attachment.hidden = false;
+        }
+      })
+      .catch(() => {});
+    showBox(el, label(target));
+    comp.textContent = label(target);
+    const s = target.source;
+    src.textContent = s ? `${s.file}${s.line ? `:${s.line}` : ''}` : target.selector;
+    errMsg.hidden = true;
+    text.classList.remove('err');
+    text.value = '';
+    linkRow.hidden = true;
+    pop.classList.add('on');
+    bodyPanel.scrollTop = 0;
+    place(el);
+    text.focus();
+    try {
+      flowPages = (await api('/api/flow')).flow?.pages ?? [];
+    } catch {
+      flowPages = [];
+    }
+    if (picked?.el !== el) return;
+    const page = pageFor(path);
+    if (page) target.page = page;
+    linkSel.replaceChildren(
+      h('option', { value: '' }, '—'),
+      ...flowPages.filter((p) => p.id !== page).map((p) => h('option', { value: p.id }, p.name || p.id)),
+    );
+    linkRow.hidden = flowPages.length === 0;
+  }
+
+  let panelScale = 1,
+    moved = null,
+    dragStart;
+  const handle = pop.querySelector('.head');
+  handle.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || e.target.closest('button')) return;
+    const rect = pop.getBoundingClientRect();
+    dragStart = { id: e.pointerId, x: e.clientX - rect.left, y: e.clientY - rect.top };
+    handle.setPointerCapture(e.pointerId);
+  });
+  handle.addEventListener('pointermove', (e) => {
+    if (!picked || dragStart?.id !== e.pointerId) return;
+    moved = { x: e.clientX - dragStart.x, y: e.clientY - dragStart.y };
+    place(picked.el);
+  });
+  handle.addEventListener('lostpointercapture', () => {
+    dragStart = null;
+  });
+  function place(el) {
+    const r = el.getBoundingClientRect();
+    // Compensate for the dashboard's fit-to-stage transform without resizing the app.
+    const zoom = Math.max(1, Math.min(1 / panelScale, (innerWidth - 16) / 300, (innerHeight - 16) / 320));
+    pop.style.transform = `scale(${zoom})`;
+    pop.style.maxWidth = `${(innerWidth - 16) / zoom}px`;
+    pop.style.maxHeight = `${(innerHeight - 16) / zoom}px`;
+    const { width: pw, height: ph } = pop.getBoundingClientRect();
+    let left = Math.min(Math.max(8, r.left), window.innerWidth - pw - 8);
+    let top = r.bottom + 10;
+    if (top + ph > window.innerHeight - 8) top = Math.max(8, r.top - ph - 10);
+    if (r.right + pw + 18 <= innerWidth || r.left >= pw + 18) {
+      left = r.right + pw + 18 <= innerWidth ? r.right + 10 : r.left - pw - 10;
+      top = r.top - 24;
+    }
+    top = Math.max(8, Math.min(moved?.y ?? top, innerHeight - ph - 8));
+    left = Math.min(moved?.x ?? left, innerWidth - pw - 8);
+    if (left < 8) left = 8;
+    pop.style.left = `${left}px`;
+    pop.style.top = `${top}px`;
+  }
+
+  function close() {
+    picked = null;
+    studioStatus();
+    pop.classList.remove('on');
+    box.style.display = 'none';
+  }
+
+  function toast(node) {
+    const t = h('div', { class: 'toast', role: 'status' }, node);
+    root.append(t);
+    setTimeout(() => t.remove(), 2600);
+  }
+
+  async function send(priority) {
+    if (!picked || btnQueue.disabled) return;
+    const value = text.value.trim();
+    if (!value) {
+      text.classList.add('err');
+      text.focus();
+      return;
+    }
+    const parts = [value];
+    if (scope !== 'General') parts.push('', `Scope: ${scope}`, `Page: ${picked.path}`);
+    const detail = (label, input) => {
+      if (input.value.trim()) parts.push(`${label}: ${input.value.trim()}`);
+    };
+    if (!frontend.hidden) {
+      detail('Layout and styling', visual);
+      detail('Interaction and states', behavior);
+    }
+    if (!backend.hidden) {
+      if (endpoint.value.trim() || method.value !== 'Any')
+        parts.push(
+          'API: ' +
+            [method.value === 'Any' ? '' : method.value, endpoint.value.trim()].filter(Boolean).join(' '),
+        );
+      detail('Data and constraints', data);
+      detail('Validation and permissions', rules);
+    }
+    if (scope !== 'General') detail('Acceptance criteria', verify);
+    if (tests.checked) parts.push('Add and run regression tests for this change.');
+    const noteText = parts.join('\n');
+    if (noteText.length > 4000) {
+      errMsg.textContent = `Shorten the note and details by ${noteText.length - 4000} characters.`;
+      errMsg.hidden = false;
+      return;
+    }
+    btnNow.disabled = btnQueue.disabled = true;
+    errMsg.hidden = true;
+    try {
+      const body = { text: noteText, target: picked.target, priority };
+      if (linkSel.value && !linkRow.hidden) body.linkTo = linkSel.value;
+      if (picked.shot && attach.checked) body.screenshot = picked.shot;
+      const { note } = await api('/api/notes', { method: 'POST', body: JSON.stringify(body) });
+      close();
+      toast(
+        h(
+          'span',
+          {},
+          'Note ',
+          h('b', {}, `#${note.id}`),
+          priority === 'next' ? ' is next in the queue' : ' added to the queue',
+        ),
+      );
+    } catch (error) {
+      errMsg.textContent = error.message;
+      errMsg.hidden = false;
+    } finally {
+      btnNow.disabled = btnQueue.disabled = false;
+    }
+  }
+
+  /* ------------------------------------------------------------- events */
+
+  const ours = (e) => e.composedPath().includes(host);
+
+  document.addEventListener(
+    'contextmenu',
+    (e) => {
+      if ((!e.altKey && !studioOrigin) || ours(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      open(e);
+    },
+    true,
+  );
+  document.addEventListener(
+    'mousemove',
+    (e) => {
+      if (!picking || ours(e) || !(e.target instanceof Element)) return;
+      const { el, target } = inspectPointer(e);
+      showBox(el, label(target));
+    },
+    true,
+  );
+  for (const type of ['mousedown', 'mouseup', 'pointerdown', 'pointerup']) {
+    document.addEventListener(
+      type,
+      (e) => {
+        if (picking && !ours(e)) {
+          e.preventDefault();
+          e.stopPropagation();
+        }
+      },
+      true,
+    );
+  }
+  document.addEventListener(
+    'click',
+    (e) => {
+      if (!picking || ours(e)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      open(e);
+    },
+    true,
+  );
+  document.addEventListener(
+    'keydown',
+    (e) => {
+      if (e.altKey && e.shiftKey && e.code === 'KeyT') {
+        e.preventDefault();
+        setPicking(!picking);
+      } else if (e.key === 'Escape' && (picking || picked)) {
+        setPicking(false);
+        close();
+      }
+    },
+    true,
+  );
+  pop.addEventListener('keydown', (e) => {
+    e.stopPropagation();
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      send('normal');
+    }
+  });
+  text.addEventListener('input', () => text.classList.remove('err'));
+  const follow = () => {
+    if (!picked) return;
+    showBox(picked.el, label(picked.target));
+    place(picked.el);
+  };
+  window.addEventListener('resize', follow);
+  new ResizeObserver(follow).observe(pop);
+  window.addEventListener('scroll', follow, true);
+
+  /* ------------------------------------------- record links while navigating */
+
+  // Each page change is sent to the daemon, which adds the link between the two pages of flow.json
+  // (when recording is on in the Flow tab). Back and forward with the browser buttons are skipped.
+  const here = () =>
+    window.__tapnoteFlutterPath?.() ||
+    (location.hash.startsWith('#/') ? location.hash.slice(1).split('?')[0] : location.pathname);
+  let lastPath = here();
+  const scanning =
+    window.parent !== window && new URLSearchParams(location.search).get('tapnote-flow-scan') === '1';
+  let lastTap = null; // { label, time } of the last click in the page
+
+  const CLICKABLE =
+    'a,button,summary,[role=button],[role=link],[role=tab],[role=menuitem],input[type=submit],input[type=button]';
+  function tapLabel(el) {
+    const hit = el.closest(CLICKABLE) || el;
+    const words = (s) => (s || '').replace(/\s+/g, ' ').trim();
+    const text =
+      words(hit.getAttribute('aria-label')) || words(hit.textContent) || words(hit.value) || words(hit.title);
+    if (text && text.length <= 40) return `tap ${text}`;
+    const target = describe(hit);
+    return target.component ? `tap ${target.component}` : undefined;
+  }
+  function rememberTap(e) {
+    if (picking || ours(e) || !(e.target instanceof Element) || e.button !== 0) return;
+    const hit = e.target.closest(CLICKABLE) || e.target;
+    const flutter = window.__tapnoteFlutterPick?.(e.clientX, e.clientY);
+    const rect = flutter?.rect || hit.getBoundingClientRect();
+    const center = rect.width * rect.height < innerWidth * innerHeight * 0.5;
+    const unit = (n) => Math.min(1, Math.max(0, n));
+    const anchor = {
+      x: unit((center ? rect.left + rect.width / 2 : e.clientX) / innerWidth),
+      y: unit((center ? rect.top + rect.height / 2 : e.clientY) / innerHeight),
+    };
+    const label = flutter?.label || flutter?.target?.component;
+    lastTap = { label: label ? `tap ${label}` : tapLabel(hit), anchor, time: Date.now() };
+    if (studioOrigin && recordingPreviews && !window.__tapnoteFlutterPreview) capturePage();
+  }
+  window.addEventListener('pointerdown', rememberTap, true);
+  window.addEventListener(
+    'click',
+    (e) => {
+      if (!e.detail) rememberTap(e);
+    },
+    true,
+  );
+
+  async function report(from, to, trigger, anchor) {
+    if (scanning) return;
+    try {
+      const res = await api('/api/flow/visit', {
+        method: 'POST',
+        body: JSON.stringify({ from, to, trigger, anchor }),
+      });
+      if (!res.change || res.change === 'anchored') return;
+      toast(
+        h(
+          'span',
+          {},
+          res.change === 'added' ? 'Recorded a new link: ' : 'Link built: ',
+          h('b', {}, `${res.names?.[0] ?? res.from} → ${res.names?.[1] ?? res.to}`),
+        ),
+      );
+    } catch (error) {
+      console.debug('[tapnote] could not record the page change:', error.message);
+    }
+  }
+
+  function pageChanged(byBrowser) {
+    studioStatus();
+    const path = here();
+    if (path === lastPath) return;
+    const from = lastPath;
+    lastPath = path;
+    scheduleCapture();
+    const tap = lastTap && Date.now() - lastTap.time < 3000 ? lastTap : null;
+    lastTap = null;
+    // popstate without a click in the page is the browser's back or forward button, not an app link.
+    if (byBrowser && !tap) return;
+    report(from, path, tap?.label, tap?.anchor);
+  }
+  for (const name of ['pushState', 'replaceState']) {
+    const original = history[name];
+    history[name] = function (...args) {
+      const result = original.apply(this, args);
+      queueMicrotask(() => pageChanged(false));
+      return result;
+    };
+  }
+  window.addEventListener('popstate', () => pageChanged(true));
+  window.addEventListener('hashchange', () => pageChanged(true));
+  window.addEventListener('tapnote:flutter-route', () => pageChanged(false));
+
+  // A full page load (a plain link or a form) starts a new copy of this script: hand over the last page.
+  const HANDOVER = 'tapnote-last-page';
+  if (!scanning)
+    window.addEventListener('pagehide', () => {
+      const tap = lastTap && Date.now() - lastTap.time < 3000 ? lastTap.label : undefined;
+      try {
+        sessionStorage.setItem(
+          HANDOVER,
+          JSON.stringify({ path: lastPath, tap, anchor: lastTap?.anchor, time: Date.now() }),
+        );
+      } catch {}
+    });
+  try {
+    const before = !scanning && JSON.parse(sessionStorage.getItem(HANDOVER) || 'null');
+    if (!scanning) sessionStorage.removeItem(HANDOVER);
+    if (before && Date.now() - before.time < 10000 && before.path !== lastPath && before.tap)
+      report(before.path, lastPath, before.tap, before.anchor);
+  } catch {}
+
+  const mount = () => document.body.append(host);
+  if (document.body) mount();
+  else document.addEventListener('DOMContentLoaded', mount);
+  // A framed app answers only its own daemon dashboard. Never send its token in a message.
+  let studioOrigin;
+  let recordingPreviews = false,
+    captureTimer;
+  async function capturePage() {
+    if (!studioOrigin || !recordingPreviews || picking || picked || document.hidden) return;
+    const path = here();
+    try {
+      const image = window.__tapnoteFlutterPreview
+        ? await window.__tapnoteFlutterPreview()
+        : await screenshot(document.body, true);
+      if (recordingPreviews && image && image.length <= 2000000)
+        window.parent.postMessage({ type: 'tapnote:preview', path, image }, studioOrigin);
+    } catch (error) {
+      console.debug('[tapnote] Preview unavailable', error.message);
+    }
+  }
+  function scheduleCapture() {
+    clearTimeout(captureTimer);
+    captureTimer = setTimeout(capturePage, 700);
+  }
+  window.addEventListener('resize', scheduleCapture);
+  window.addEventListener('scroll', scheduleCapture, true);
+  function studioStatus() {
+    if (studioOrigin)
+      window.parent.postMessage(
+        {
+          type: 'tapnote:status',
+          composing: !!picked,
+          picking,
+          path: here(),
+          href: location.pathname + location.search + (location.hash.startsWith('#/') ? location.hash : ''),
+        },
+        studioOrigin,
+      );
+  }
+  let scanRequest;
+  async function scanPage(event) {
+    const { id, route } = event.data;
+    if (typeof id !== 'string' || id === scanRequest) return;
+    const reply = (result) =>
+      window.parent.postMessage({ type: 'tapnote:scan-result', id, ...result }, event.origin);
+    if (route == null) return reply({ web: true });
+    if (route !== here()) return;
+    scanRequest = id;
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    if (here() !== route) return reply({ error: 'Redirected' });
+    const links = [];
+    for (const node of document.querySelectorAll('a[href],[data-tapnote-to]')) {
+      const url = new URL(node.getAttribute('data-tapnote-to') || node.href, location.href);
+      const r = node.getBoundingClientRect(),
+        x = (r.left + r.width / 2) / innerWidth,
+        y = (r.top + r.height / 2) / innerHeight;
+      if (
+        url.origin !== location.origin ||
+        !r.width ||
+        !r.height ||
+        x < 0 ||
+        x > 1 ||
+        y < 0 ||
+        y > 1 ||
+        !node.contains(document.elementFromPoint(x * innerWidth, y * innerHeight))
+      )
+        continue;
+      if (!/^\/(?!\/)[\w/.-]*$/.test(url.pathname)) continue;
+      const label = (node.getAttribute('aria-label') || node.textContent || url.pathname).trim().slice(0, 80);
+      links.push({
+        label: label || url.pathname,
+        route: url.pathname,
+        anchor: { x, y },
+        shared: !!node.closest('nav'),
+      });
+      if (links.length === 100) break;
+    }
+    try {
+      reply({ image: await screenshot(document.body, true), links });
+    } catch {
+      reply({ error: 'Capture failed' });
+    }
+  }
+  if (window.parent !== window) {
+    window.addEventListener('message', (event) => {
+      if (event.source !== window.parent) return;
+      if (
+        !['127.0.0.1', 'localhost', '[::1]'].some(
+          (host) => event.origin === `http://${host}:${new URL(API).port}`,
+        )
+      )
+        return;
+      if (scanning && event.data?.type === 'tapnote:scan') {
+        scanPage(event);
+        return;
+      }
+      if (event.data?.type === 'tapnote:ping') {
+        studioOrigin = event.origin;
+        const scale = event.data.scale;
+        if (Number.isFinite(scale) && scale > 0 && scale <= 1 && scale !== panelScale) {
+          panelScale = scale;
+          follow();
+        }
+        if (!recordingPreviews && event.data.previews) scheduleCapture();
+        recordingPreviews = !!event.data.previews;
+        studioStatus();
+      } else if (event.origin === studioOrigin && event.data?.type === 'tapnote:pick') {
+        if (picked) close();
+        setPicking(!picking);
+      }
+    });
+  }
+  console.info('[tapnote] ready: Alt + right-click any element to leave a note.');
+})();

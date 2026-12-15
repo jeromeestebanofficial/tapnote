@@ -1,0 +1,68 @@
+{
+  "name": "tapnote",
+  "version": "0.1.0",
+  "description": "Point at any element in your running app, say what should happen, and your AI coding agent builds it.",
+  "keywords": [
+    "ai",
+    "claude-code",
+    "codex",
+    "mcp",
+    "developer-tools",
+    "flutter",
+    "react",
+    "react-native"
+  ],
+  "homepage": "https://github.com/jeromeestebanofficial/tapnote#readme",
+  "bugs": {
+    "url": "https://github.com/jeromeestebanofficial/tapnote/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeromeestebanofficial/tapnote.git",
+    "directory": "packages/tapnote"
+  },
+  "license": "MIT",
+  "author": "Jerome Esteban (https://github.com/jeromeestebanofficial)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "bin": {
+    "tapnote": "./dist/cli.js"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && node scripts/copy-ui.mjs",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "dev": "node scripts/copy-ui.mjs && tsc -p tsconfig.build.json --watch",
+    "prepack": "pnpm run build && node scripts/prepack.mjs"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "commander": "^15.1.0",
+    "cross-spawn": "^8.0.0",
+    "picocolors": "^1.1.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

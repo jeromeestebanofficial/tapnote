@@ -1,0 +1,62 @@
+{
+  "name": "@tapnote/react-native",
+  "version": "0.1.0",
+  "description": "tapnote for React Native and Expo: in a dev build, point at any element of your running app and leave a note for your AI coding agent, with the source file and line.",
+  "keywords": [
+    "tapnote",
+    "react-native",
+    "expo",
+    "react",
+    "ai"
+  ],
+  "homepage": "https://github.com/jeromeestebanofficial/tapnote/tree/main/packages/adapter-react-native#readme",
+  "bugs": {
+    "url": "https://github.com/jeromeestebanofficial/tapnote/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeromeestebanofficial/tapnote.git",
+    "directory": "packages/adapter-react-native"
+  },
+  "license": "MIT",
+  "author": "Jerome Esteban (https://github.com/jeromeestebanofficial)",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/**/*.tsbuildinfo"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "prepack": "pnpm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "peerDependencies": {
+    "react": ">=18",
+    "react-native": ">=0.72"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "react": "^19.3.1",
+    "react-native": "^0.89.0",
+    "tapnote": "workspace:*",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

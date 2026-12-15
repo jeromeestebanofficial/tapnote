@@ -1,0 +1,23 @@
+# Changelog
+
+All notable changes to the npm packages (`tapnote`, `@tapnote/web`, `@tapnote/react-native`) are documented here. The Flutter package has its own [changelog](packages/tapnote_flutter/CHANGELOG.md).
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Before 1.0, minor versions may contain breaking changes.
+
+## [Unreleased]
+
+## [0.1.0] - 2026-12-16
+
+First public release.
+
+### Added
+
+- `tapnote` CLI and local daemon: file-based note queue with auto-next, token-authenticated localhost API, pairing for devices and opt-in `--lan` mode.
+- MCP server (`tapnote mcp`) with `next_note`, `complete_note`, `ask_question`, `get_flow` and `list_notes`, for Claude Code, Codex and any MCP client.
+- Background runner (`tapnote run`) for `claude -p`, `codex exec` or a configured worker, plus Codex Auto from the dashboard.
+- Dashboard with Inbox, Flow Studio (route scanning, recorded navigation, Mermaid and Markdown export), Live App Studio (web preview, Android screen and control) and Agents panel.
+- `@tapnote/web`: Vite plugin, Next.js helper and Babel plugin that tags JSX with source locations.
+- `@tapnote/react-native`: picker for React Native and Expo development builds.
+
+[Unreleased]: https://github.com/jeromeestebanofficial/tapnote/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/jeromeestebanofficial/tapnote/releases/tag/v0.1.0

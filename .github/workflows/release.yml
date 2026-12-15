@@ -1,0 +1,87 @@
+name: Release
+
+# Push a tag to release. See docs/RELEASING.md.
+#   v1.2.3                 -> npm packages (tapnote, @tapnote/web, @tapnote/react-native)
+#   tapnote_flutter-v1.2.3 -> pub.dev (tapnote_flutter)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+      - 'tapnote_flutter-v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  npm:
+    name: Publish to npm
+    if: startsWith(github.ref_name, 'v')
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      contents: write # create the GitHub release
+      id-token: write # npm provenance
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the tag matches the CLI version
+        run: |
+          version=$(node -p "require('./packages/tapnote/package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match packages/tapnote version $version"
+            exit 1
+          fi
+
+      # Versions already on npm are skipped, so a release can bump only some packages.
+      - run: pnpm -r publish --access public --no-git-checks
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          NPM_CONFIG_PROVENANCE: 'true'
+
+      - name: Create GitHub release
+        run: gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes --title "$GITHUB_REF_NAME"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  pub:
+    name: Publish to pub.dev
+    if: startsWith(github.ref_name, 'tapnote_flutter-v')
+    needs: ci
+    runs-on: ubuntu-latest
+    environment: pub.dev
+    permissions:
+      id-token: write # pub.dev automated publishing (OIDC)
+    defaults:
+      run:
+        working-directory: packages/tapnote_flutter
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dart-lang/setup-dart@v1 # provides the OIDC token to pub
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - name: Check the tag matches the pubspec version
+        run: |
+          version=$(grep -E '^version:' pubspec.yaml | awk '{print $2}')
+          if [ "tapnote_flutter-v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match pubspec version $version"
+            exit 1
+          fi
+      - run: flutter pub get
+      - run: flutter pub publish --force

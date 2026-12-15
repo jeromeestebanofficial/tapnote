@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%23ffd24a%27/%3E%3Cpath d=%27M15 24h3a6 6 0 0 0 6-6v-3z%27 fill=%27%23c9a32f%27/%3E%3C/svg%3E">
+<title>tapnote</title>
+<style>
+:root{
+  --bg:#0d0e11; --panel:#15171c; --panel2:#1b1e25; --panel3:#232733; --line:#2a2f3a; --line2:#373d4b;
+  --text:#e9ebef; --muted:#8e95a3; --dim:#626a79;
+  --accent:#ffd24a; --accent-ink:#1d1700; --accent-soft:rgba(255,210,74,.12);
+  --blue:#5aa9ff; --green:#3dd68c; --red:#ff6b6b; --violet:#b69cff;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+button:disabled{cursor:default;opacity:.5}
+input,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.mono{font-family:var(--mono);font-size:12px}
+[hidden]{display:none!important}
+
+.top{height:56px;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.02em}
+.logo-mark{width:24px;height:24px;border-radius:6px;background:var(--accent);position:relative;box-shadow:0 2px 0 #c9a32f}
+.logo-mark:after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;background:#c9a32f;border-top-left-radius:4px}
+.ver{font:600 11px var(--mono);color:var(--muted);border:1px solid var(--line2);padding:2px 7px;border-radius:99px}
+.project{color:var(--muted);font-weight:600}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(61,214,140,.15)}
+.dot.off{background:var(--red);box-shadow:0 0 0 3px rgba(255,107,107,.15)}
+.dot.paused{background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+
+.btn{white-space:nowrap;background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px 12px;font-size:13px;font-weight:600}
+.btn:hover:not(:disabled){background:var(--panel3)}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover:not(:disabled){background:#ffdc6e}
+.btn.danger{color:var(--red)}
+.btn.sm{padding:4px 10px;font-size:12px}
+
+.tabs{display:flex;gap:4px}
+.tab{background:none;border:0;padding:7px 12px;border-radius:8px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:7px}
+.tab:hover{color:var(--text);background:var(--panel2)}
+.tab.on{color:var(--text);background:var(--panel3)}
+
+.inbox-view{height:calc(100vh - 56px);display:grid;grid-template-columns:minmax(0,1fr) 440px}
+.inbox{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.head{padding:18px 22px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.head h1{margin:0;font-size:20px;letter-spacing:-.02em}
+.filters{display:flex;gap:4px;flex-wrap:wrap}
+.filter{background:none;border:0;padding:6px 10px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:600;display:flex;gap:6px;align-items:center}
+.filter:hover{color:var(--text)}
+.filter.on{background:var(--panel3);color:var(--text)}
+.count{min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--line2);font-size:11px;display:inline-grid;place-items:center}
+.count.warn{background:var(--violet);color:#160b33}
+.head .right{margin-left:auto}
+
+.compose{padding:14px 22px;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.compose textarea{width:100%;min-height:58px;resize:vertical;border-radius:10px;border:1px solid var(--line2);background:var(--panel2);padding:10px 12px;outline:none}
+.compose textarea:focus,.compose input:focus,.reply input:focus{border-color:var(--accent)}
+.compose .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.compose input:not([type=checkbox]){height:32px;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);padding:0 10px;outline:none;font-size:13px;flex:1;min-width:140px}
+.compose input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0}
+.compose label{display:flex;gap:6px;align-items:center;color:var(--muted);font-size:13px;white-space:nowrap}
+#cropDialog{background:var(--panel);color:var(--text);padding:18px;border:1px solid var(--line2);border-radius:14px;width:min(92vw,850px)}
+#cropDialog::backdrop{background:#000a}
+#cropDialog h2{font-size:17px;margin:0}
+#cropDialog p,#cropSize{color:var(--muted);font-size:13px}
+#cropCanvas{display:block;margin:auto;max-width:100%;max-height:55vh;touch-action:none;cursor:crosshair}
+.cropActions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:14px}
+#cropSize{margin-right:auto}
+#shotDraft img{max-width:104px;max-height:54px;border-radius:6px;border:1px solid var(--line2)}
+
+.list{flex:1;overflow:auto;padding:16px 22px 40px;display:flex;flex-direction:column;gap:10px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;gap:14px;cursor:pointer}
+.note:hover{border-color:var(--line2)}
+.note.sel{box-shadow:0 0 0 1px var(--accent)}
+.note.running{border-color:rgba(90,169,255,.45)}
+.note.needs_answer{border-color:rgba(182,156,255,.45)}
+.note .body{flex:1;min-width:0}
+.shot{width:96px;height:72px;border-radius:8px;object-fit:cover;border:1px solid var(--line2);background:var(--panel2);flex:none}
+.note-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.nid{font:700 12px var(--mono);color:var(--dim)}
+.pill{font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--panel3);color:var(--muted)}
+.pill.running{background:rgba(90,169,255,.15);color:var(--blue)}
+.pill.needs_answer{background:rgba(182,156,255,.15);color:var(--violet)}
+.pill.done{background:rgba(61,214,140,.12);color:var(--green)}
+.note-text{font-weight:600;font-size:14.5px;white-space:pre-wrap;overflow-wrap:anywhere}
+.meta{display:flex;flex-wrap:wrap;gap:4px 12px;color:var(--muted);font-size:12px;margin-top:6px}
+.meta .comp{color:var(--accent);font-family:var(--mono)}
+.meta .mono{color:var(--muted)}
+.qa{margin-top:10px;display:grid;gap:6px;font-size:13px}
+.qa .q{color:var(--violet);white-space:pre-wrap}
+.qa .a{color:var(--text);white-space:pre-wrap}
+.qa .q:before{content:"? ";font-weight:700}
+.qa .a:before{content:"↳ ";color:var(--dim)}
+.reply{margin-top:10px;background:rgba(182,156,255,.08);border:1px solid rgba(182,156,255,.25);border-radius:10px;padding:10px;display:flex;gap:8px}
+.reply input{flex:1;height:34px;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);padding:0 10px;outline:none}
+.summary{margin-top:10px;color:var(--green);font-size:13px;white-space:pre-wrap}
+.summary:before{content:"✓ ";font-weight:700}
+.files{margin-top:6px;display:flex;flex-direction:column;gap:2px}
+.files div{font:12px var(--mono);color:var(--muted)}
+.actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.empty{color:var(--dim);text-align:center;padding:60px 20px}
+.empty code,.connect code{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line2);padding:2px 6px;border-radius:6px;color:var(--text)}
+
+.term{display:flex;flex-direction:column;min-height:0;background:#0a0b0d}
+.term-head{min-height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}
+.term-head b{color:var(--text)}
+#term{flex:1;overflow:auto;margin:0;padding:14px 16px 30px;font:12.5px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere;color:#c9ced8}
+#term.dim{color:var(--dim)}
+
+.connect{max-width:520px;margin:12vh auto;padding:0 22px}
+.connect h1{font-size:24px;letter-spacing:-.02em;margin:0 0 8px}
+.connect p{color:var(--muted)}
+.connect .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:18px}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--panel3);border:1px solid var(--line2);border-radius:10px;padding:10px 14px;font-size:13px;max-width:min(560px,90vw);box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.toast.err{border-color:rgba(255,107,107,.5);color:#ffc9c9}
+
+/* ------------------------------------------------------------ flow view */
+.flow-view{height:calc(100vh - 56px);display:grid;grid-template-columns:minmax(0,1fr) 340px;grid-template-rows:auto minmax(0,1fr)}
+.flow-tools{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+.flow-tools .hint{color:var(--dim);font-size:12.5px}
+.flow-tools .file{color:var(--muted);margin-left:auto}
+.flow-tools .file.err{color:var(--red)}
+.switch{display:inline-flex;align-items:center;gap:8px;background:none;border:0;padding:4px 2px;color:var(--muted);font-size:12.5px;font-weight:600;user-select:none}
+.switch i{width:34px;height:20px;border-radius:99px;background:var(--line2);position:relative;transition:.15s}
+.switch i:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}
+.switch.on i{background:var(--accent)}
+.switch.on i:after{left:17px;background:var(--accent-ink)}
+.switch.on{color:var(--text)}
+.rec{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.switch:not(.on) .rec{animation:none;background:var(--dim)}
+@keyframes pulse{50%{opacity:.35}}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:grid;place-items:center}
+.modal-bg[hidden]{display:none}
+.modal{width:640px;max-width:92vw;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:18px}
+.modal h3{margin:0 0 4px;font-size:16px}
+.modal .sub{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+.modal pre{background:#0a0b0d;border:1px solid var(--line);border-radius:10px;padding:14px;font:12.5px/1.6 var(--mono);color:#c9ced8;max-height:50vh;overflow:auto;margin:10px 0 14px;white-space:pre}
+.modal .row{display:flex;justify-content:flex-end;gap:8px}
+.pair-box{background:var(--panel2);border:1px solid var(--line2);border-radius:12px;padding:14px 16px;margin:4px 0 14px}
+.pair-code{font:800 34px/1.1 var(--mono);letter-spacing:.14em;color:var(--accent)}
+.pair-code.expired{color:var(--dim);text-decoration:line-through}
+.pair-meta{color:var(--muted);font-size:12.5px;margin:4px 0 12px}
+.addr{display:grid;grid-template-columns:auto 1fr;gap:5px 16px;font-size:13px;color:var(--muted)}
+.addr code{font-family:var(--mono);font-size:12.5px;color:var(--text);user-select:all}
+.addr .dim{color:var(--dim)}
+.dev-list{display:grid;gap:2px;margin:6px 0 14px}
+.dev{display:flex;align-items:center;gap:10px;padding:8px 6px;border-radius:8px}
+.dev:hover{background:var(--panel2)}
+.dev .grow{flex:1;min-width:0}
+.dev .name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dev .meta{color:var(--muted);font-size:12px}
+.dev-empty{color:var(--dim);font-size:13px;padding:8px 6px}
+.canvas-wrap{overflow:clip;position:relative;background:var(--bg) radial-gradient(circle,#343945 1px,transparent 1.2px) 0 0/22px 22px;touch-action:none;cursor:grab;user-select:none}
+.canvas-wrap.panning{cursor:grabbing}
+#flowInner{position:absolute;inset:0;transform-origin:0 0}
+#flowZoom{min-width:58px;font:12px var(--mono)}
+.flow-tools .zoomGroup{display:flex;align-items:center;gap:4px}
+.previewBox{position:absolute;left:9px;top:57px;width:216px;height:152px;display:grid;place-items:center;background:var(--bg);border-radius:6px;overflow:hidden;color:var(--dim);font:12px var(--sans);text-align:center}
+.previewBox img{width:100%;height:100%;object-fit:contain;position:absolute;cursor:crosshair}
+#leaders{position:absolute;overflow:visible;pointer-events:none;z-index:5}
+#leaders path{fill:none;stroke:var(--accent);stroke-width:2;filter:drop-shadow(0 1px 1px #0009)}
+#leaders circle{fill:var(--accent);stroke:#171b22;stroke-width:2}
+.edge.pinned{stroke:var(--accent)}
+.elabel.pinned{color:var(--accent);border-color:#896f31}
+#leaders .wireDraft{stroke-dasharray:5 4}
+.elabel{cursor:pointer}
+#edgesSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.edge{fill:none;stroke:#566072;stroke-width:2}
+.edge.pending{stroke:var(--accent);stroke-dasharray:6 5}
+.edge.planned{stroke-dasharray:4 5}
+.edge.sel{stroke:var(--text);stroke-width:2.5}
+.elabel{position:absolute;transform:translate(-50%,-50%);background:var(--panel2);border:1px solid var(--line2);color:#c8cdd6;font:600 11.5px var(--sans);padding:3px 8px;border-radius:99px;white-space:nowrap;max-width:220px;overflow:hidden;text-overflow:ellipsis;z-index:2}
+.elabel.pending{border-color:rgba(255,210,74,.5);color:var(--accent)}
+.elabel.sel{border-color:var(--text);color:var(--text)}
+.node{position:absolute;width:200px;height:92px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;cursor:grab;user-select:none;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.25);touch-action:none}
+.node{width:236px;height:222px}
+.node.dragging{cursor:grabbing;z-index:4}
+.node.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft),0 8px 24px rgba(0,0,0,.25)}
+.node.planned{border-style:dashed;background:rgba(21,23,28,.7)}
+.node.found{border-color:rgba(90,169,255,.5)}
+.node.target{border-color:var(--accent)}
+.node-head{display:flex;align-items:center;gap:7px;font-weight:700;min-width:0}
+.node-head .name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-line{font:11.5px var(--mono);color:var(--muted);margin-top:3px;min-height:1.4em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.node-line.dim{color:var(--dim)}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none}
+.planned .sdot,.sdot.planned{background:var(--dim)}
+.found .sdot,.sdot.found{background:var(--blue)}
+.nbadge{margin-left:auto;font:700 11px var(--sans);background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:1px 7px;flex:none}
+.port{position:absolute;top:50%;width:16px;height:16px;border-radius:50%;margin-top:-8px;background:var(--panel);border:2px solid var(--line2)}
+.port.out{right:-9px;cursor:crosshair}
+.port.out:hover{border-color:var(--accent);background:var(--accent)}
+.port.in{left:-9px;pointer-events:none}
+.flow-empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:var(--dim);pointer-events:none;padding:20px}
+.flow-empty code{font-family:var(--mono);background:var(--panel2);border:1px solid var(--line2);padding:2px 6px;border-radius:6px;color:var(--text)}
+.side{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:18px}
+.side h3{margin:0 0 2px;font-size:17px;overflow-wrap:anywhere}
+.side .sub{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+.label{font-size:11.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--dim);margin-bottom:6px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field span{font-size:12px;color:var(--muted)}
+.field input,.field select,.field textarea{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;height:36px;padding:0 10px;outline:none;font:inherit;color:inherit}
+.field textarea{height:70px;padding:8px 10px;resize:vertical}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--accent)}
+.field input.bad{border-color:var(--red)}
+.field .err{color:var(--red);font-size:12px}
+.sec{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.linkrow{display:flex;align-items:center;gap:8px;padding:7px 4px;font-size:13px;border-radius:6px;width:100%;background:none;border:0;text-align:left}
+button.linkrow:hover{background:var(--panel2)}
+.linkrow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.linkrow .mono{color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.stat{background:var(--panel2);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:11.5px;color:var(--muted)}
+.legend{display:grid;gap:8px;font-size:13px;color:var(--muted)}
+.legend div{display:flex;align-items:center;gap:10px}
+.lg-line{width:30px;height:0;border-top:2px solid #566072}
+.lg-line.p{border-top:2px dashed var(--accent)}
+.lg-line.pl{border-top:2px dashed #566072}
+.tip{font-size:12.5px;color:var(--muted);background:var(--panel2);border-radius:10px;padding:10px 12px;margin-top:14px}
+.row-btns{display:flex;gap:8px;flex-wrap:wrap}
+
+@media (max-width:900px){.inbox-view,.flow-view{grid-template-columns:1fr;height:auto}.term{height:50vh}body{overflow:auto}.canvas-wrap{height:60vh}.side{border-left:0;border-top:1px solid var(--line)}}
+@media (prefers-reduced-motion:no-preference){.note,.btn,.filter,.tab{transition:background-color .15s,border-color .15s,color .15s}}
+</style>
+<link rel="stylesheet" href="/studio.css">
+</head>
+<body>
+<header class="top">
+  <div class="logo"><span class="logo-mark" aria-hidden="true"></span>tapnote</div>
+  <span class="ver" id="ver"></span>
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Views" hidden>
+    <button class="tab" type="button" role="tab" data-view="live" aria-selected="false">Live app</button>
+    <button class="tab on" type="button" role="tab" data-view="inbox" aria-selected="true">Inbox <span class="count" id="inboxCount">0</span></button>
+    <button class="tab" type="button" role="tab" data-view="flow" aria-selected="false">Flow</button>
+  </nav>
+  <span class="project" id="project"></span>
+  <div class="top-right" id="topRight" hidden>
+    <button class="btn status" id="agentsBtn" type="button" title="Workers and MCP connections"><span class="dot" id="dot"></span><span class="agentSummary"><span id="statusText">Agents</span><span id="mcpBadge">MCP · Checking…</span></span></button>
+    <button class="btn" id="devicesBtn" type="button" title="Pair a phone, emulator or desktop app so it can send notes">Devices <span class="count" id="devicesCount">0</span></button>
+    <button class="btn" id="pauseBtn" type="button">Pause queue</button>
+  </div>
+</header>
+
+<dialog id="agents" aria-labelledby="agentsTitle">
+  <div class="agentRow"><h1 id="agentsTitle">Agents &amp; MCP</h1><button class="btn" id="closeAgents">Close</button></div>
+  <div class="mono" id="agentRoot"></div>
+  <section>
+    <h2>Background worker</h2>
+    <p id="workerInfo" role="status"></p>
+    <div class="agentRow">
+      <select id="workerName" aria-label="Coding agent"></select>
+      <select id="workerMode" aria-label="Run mode"><option value="listen">Keep listening</option><option value="once">Run one note</option></select>
+      <button class="btn primary" id="workerStart">Start worker</button>
+      <button class="btn danger" id="workerStop" hidden>Stop worker</button>
+    </div>
+    <p class="mono" id="workerCommand"></p>
+    <label><input type="checkbox" id="workerQuiet" checked> Hide terminal output</label>
+    <p>Starting a worker lets it edit this project and use your agent account. Review the command and queued notes first. Stopping an active run requeues it. File edits remain.</p>
+  </section>
+  <section>
+    <div class="agentRow"><h2>MCP connections</h2><button class="btn sm" id="refreshMcp">Refresh</button></div>
+    <p id="mcpInfo" role="status"></p>
+    <div class="mcpRow"><div><strong>Claude Code</strong><span id="claudeState" class="mcpState">Checking…</span><small id="claudeDetail"></small></div><button class="btn sm" id="connectClaude">Connect Claude Code</button></div>
+    <div class="mcpRow"><div><strong>Codex</strong><span id="codexState" class="mcpState">Checking…</span><small id="codexDetail"></small></div><button class="btn primary" id="codexAuto">Connect &amp; auto-run</button></div>
+    <p id="autoInfo" role="status">Start a dedicated Codex MCP session for this project. No chat prompt required.</p>
+    <label><input type="checkbox" id="codexReconnect" disabled> Reconnect and listen when Tapnote starts for this project</label>
+    <p id="reconnectInfo"></p>
+    <div id="otherMcp"></div>
+    <p id="mcpGuide"></p>
+    <div class="agentRow"><button class="btn sm" id="connectCodex">Register for Codex chat</button><button class="btn sm" id="copyTask">Copy agent prompt</button><button class="btn sm" id="copyMcp">Copy MCP JSON</button></div>
+  </section>
+  <section>
+    <h2>Project tools</h2>
+    <div class="agentRow"><button class="btn" id="previewScan">Preview routes</button><button class="btn" id="agentDevices">Pair or manage devices</button><button class="btn" id="openAgain">Open dashboard</button></div>
+    <pre id="routeReport" hidden></pre>
+    <div class="agentRow"><button class="btn" id="usbFind">Find Android</button><select id="usbDevice" aria-label="USB device"><option value="">Select device</option></select><button class="btn" id="usbConnect" disabled>Enable USB link</button></div>
+  </section>
+  <div id="agentNotice" role="status" hidden></div>
+</dialog>
+<section class="connect" id="connect" hidden>
+  <h1>Open the Inbox from your terminal</h1>
+  <p>The Inbox needs the private link that tapnote prints, so other web pages can't control your queue.</p>
+  <div class="card">
+    <p style="margin-top:0">In your project folder, run:</p>
+    <p><code>tapnote open</code></p>
+    <p style="margin-bottom:0">Or click the <b>Inbox</b> link shown when you start <code>tapnote</code>.</p>
+  </div>
+  <p id="connectHealth" class="mono"></p>
+</section>
+
+<div id="app" hidden>
+<main class="studio" id="liveView" hidden>
+  <section class="workbench" aria-label="Live previews">
+    <div class="studio-bar">
+      <div class="segments" id="liveSources" aria-label="Show previews">
+        <button data-pane="web" aria-pressed="true">Web</button>
+        <button data-pane="both" aria-pressed="false">Split</button>
+        <button data-pane="android" aria-pressed="false">Android</button>
+      </div>
+        <div class="projectRun" id="projectRun">
+          <button class="btn sm" id="runProject" title="Run this trusted project's local build scripts">Run project</button>
+          <button class="btn sm" id="stopProject" hidden>Stop</button>
+          <span id="projectState" role="status">Flutter · Vite · Next.js</span>
+          <label><input type="checkbox" id="autoRefresh" checked> Auto-refresh</label>
+        </div>
+      <button class="switch" id="liveRecord" role="switch" aria-checked="false" title="Save page snapshots locally and record navigation"><span class="rec"></span>Record flow &amp; previews<i></i></button>
+      <button class="btn sm" id="toggleQueue" aria-controls="liveQueue" aria-expanded="false">Show queue</button>
+    </div>
+    <div class="previews" id="previews" data-pane="web">
+      <section class="preview" id="webPane" aria-label="Web app">
+        <div class="browserBar">
+        <form class="addressBar" id="addressBar">
+          <input id="webAddress" aria-label="App URL" placeholder="http://localhost:5173" autocomplete="off" list="appOrigins" required>
+          <datalist id="appOrigins"></datalist>
+          <button class="btn sm" id="webGo">Open</button>
+          <button class="btn sm" type="button" title="Reload app" id="reloadWeb" disabled>↻</button>
+        </form>
+        <div class="previewTools">
+          <div class="segments" id="sizes" aria-label="Viewport">
+            <button data-size="browser" aria-pressed="true" title="Fill the viewer at 100%">Browser</button>
+            <button data-size="desktop" aria-pressed="false">Desktop</button>
+            <button data-size="tablet" aria-pressed="false">Tablet</button>
+            <button data-size="mobile" aria-pressed="false">Mobile</button>
+          </div>
+          <button class="btn sm" id="pickWeb" disabled aria-pressed="false">Pick element</button>
+          <button class="btn sm" id="expandWeb" aria-pressed="false" title="Use the full window">Full window</button>
+        </div>
+        </div>
+        <div class="stage" id="webStage">
+          <div class="intro" id="webIntro">
+            <span class="screenIcon" aria-hidden="true">↗</span>
+            <h2>Preview a web app</h2>
+            <p id="webGuide">Choose a trusted dev server above. Use the tapnote web overlay to pick an element and leave a note.</p>
+            <button class="btn" id="refreshOrigins">Refresh addresses</button>
+          </div>
+          <iframe id="liveWeb" title="Running web app" sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+        </div>
+        <footer><span class="liveStatus" id="webStatus" role="status">Not connected</span><span class="mono" id="webScale"></span></footer>
+      </section>
+      <section class="preview" id="androidPane" aria-label="Android screen" hidden>
+        <div class="addressBar">
+          <select id="androidSerial" aria-label="Android device"><option value="">Select device</option></select>
+          <button class="btn sm" id="scanAndroid" title="Refresh devices">Refresh</button>
+          <button class="btn sm" id="startAndroid" disabled>Start</button>
+        </div>
+        <div class="previewTools">
+          <div class="segments" id="androidModes">
+            <button data-mode="annotate" aria-pressed="true">Annotate</button>
+            <button data-mode="control" aria-pressed="false">Control</button>
+          </div>
+          <button id="androidBack" class="btn sm" disabled>Back</button>
+        </div>
+        <div class="stage" id="phoneStage">
+          <div class="intro" id="androidIntro">
+            <span class="screenIcon phoneIcon" aria-hidden="true">•</span>
+            <h2>Preview Android</h2>
+            <p id="androidGuide">Start an emulator or connect a phone with USB debugging. Refresh to find devices, then start sharing the whole screen.</p>
+            <button class="btn" id="findAndroid">Find devices</button>
+          </div>
+          <div id="phoneDisplay" hidden>
+            <canvas id="androidScreen" aria-label="Android preview. Drag a box to annotate."></canvas>
+            <div id="deviceBox" hidden></div>
+          </div>
+        </div>
+        <footer><span class="liveStatus" id="androidStatus" role="status">Not sharing</span><span id="deviceSize" class="mono"></span></footer>
+      </section>
+    </div>
+    <div class="studioHint" id="studioHint"></div>
+  </section>
+  <aside id="liveQueue" aria-label="Live note queue"></aside>
+</main>
+<main class="inbox-view" id="inboxView">
+  <section class="inbox" aria-label="Inbox">
+    <div class="head">
+      <h1 id="queueHeading">Inbox</h1>
+      <div class="filters" role="tablist" id="filters"></div>
+    </div>
+    <button type="button" id="queueHelp" hidden></button>
+    <form class="compose" id="compose" autocomplete="off">
+      <textarea id="newText" placeholder="What should happen? e.g. Make the Pay button sticky on small screens" aria-label="New note" maxlength="4000"></textarea>
+      <div class="row">
+        <input id="newFile" placeholder="File (optional), e.g. lib/main.dart:42" aria-label="Source file">
+        <input id="newComponent" placeholder="Widget or component (optional)" aria-label="Component">
+        <button class="btn" type="button" id="chooseShot" title="Choose a screenshot or paste one into the note">+ Screenshot</button>
+        <input type="file" id="shotFile" hidden accept="image/png,image/jpeg,image/webp">
+        <label><input type="checkbox" id="newNext"> Put first</label>
+        <button class="btn primary" type="submit" id="addBtn">Add note</button>
+      </div>
+      <details><summary>Page and destination</summary><div class="row">
+        <select id="notePage" aria-label="Current page"></select>
+        <select id="noteLink" aria-label="Link to page"></select>
+      </div></details>
+      <div class="row" id="shotDraft" hidden>
+        <img id="shotPreview" alt="Screenshot to attach">
+        <span id="shotInfo" class="mono"></span>
+        <button class="btn sm" type="button" id="removeShot">Remove</button>
+      </div>
+    </form>
+    <dialog id="cropDialog" aria-labelledby="cropTitle">
+      <h2 id="cropTitle">Attach a screenshot</h2>
+      <p>Drag a box around the area to send. Only the selected pixels will be attached.</p>
+      <canvas id="cropCanvas" aria-label="Screenshot selection"></canvas>
+      <div class="cropActions">
+        <span id="cropSize" aria-live="polite"></span>
+        <button class="btn" id="cropReset">Whole image</button>
+        <button class="btn" id="cropCancel">Cancel</button>
+        <button class="btn primary" id="cropUse">Attach</button>
+      </div>
+    </dialog>
+    <div class="list" id="list" aria-live="polite"></div>
+  </section>
+  <section class="term" aria-label="Agent output">
+    <div class="term-head"><span>Agent output</span><b id="termTitle"></b></div>
+    <pre id="term" class="dim"></pre>
+  </section>
+</main>
+<main class="flow-view" id="flowView" hidden>
+  <div class="flow-tools">
+    <button class="btn sm" type="button" id="addPageBtn">+ Page</button>
+    <button class="btn sm" type="button" id="scanBtn" title="Find routes, capture local page previews and map component links">Scan routes</button>
+    <button class="btn sm" type="button" id="cancelScan" hidden>Cancel scan</button>
+    <span id="scanStatus" class="mono" role="status" style="font-size:12px;color:var(--accent)"></span>
+    <button class="btn sm" type="button" id="exportBtn" title="The flow as a Mermaid diagram or Markdown, for SPEC.md or a README">Export</button>
+    <button class="switch on" type="button" id="recSwitch" role="switch" aria-checked="true" title="With the tapnote script in your app, each page you open adds its link here"><span class="rec"></span>Record links while I navigate<i></i></button>
+    <div class="zoomGroup">
+      <button class="btn sm" id="zoomOut" aria-label="Zoom out">−</button>
+      <button class="btn sm" id="flowZoom" title="Reset to actual size">100%</button>
+      <button class="btn sm" id="zoomIn" aria-label="Zoom in">+</button>
+      <button class="btn sm" id="fitFlow">Fit</button>
+      <button class="btn sm" id="tidyFlow" title="Arrange cards in a grid and fit the canvas">Arrange</button>
+    </div>
+    <span class="hint">Drag space to pan · Wheel to zoom · Drag from a component to link pages</span>
+    <span class="file mono" id="flowSaved"></span>
+  </div>
+  <div class="canvas-wrap" id="canvasWrap">
+    <div id="flowInner">
+      <svg id="edgesSvg" aria-hidden="true">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#566072"/></marker>
+          <marker id="arP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd24a"/></marker>
+          <marker id="arS" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#e9ebef"/></marker>
+        </defs>
+        <g id="edgeG"></g>
+      </svg>
+      <div id="labelLayer"></div>
+      <div id="nodeLayer"></div>
+      <svg id="leaders" aria-hidden="true"></svg>
+    </div>
+    <div class="flow-empty" id="flowEmpty" hidden><div>No pages yet.<br>Add one with <b>+ Page</b>, find them with <b>Scan routes</b>, or ask your agent to fill in <code>.tapnote/flow.json</code>.</div></div>
+  </div>
+  <aside class="side" id="side" aria-label="Details"></aside>
+</main>
+</div>
+
+<div class="toast" id="toast" role="status" hidden></div>
+<div class="modal-bg" id="exportModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="exportTitle">
+    <h3 id="exportTitle">Export the flow</h3>
+    <div class="sub">Paste it into SPEC.md or a README. GitHub draws Mermaid diagrams. From a terminal: <code>tapnote flow export --markdown</code></div>
+    <div class="filters" id="exportFormats">
+      <button class="filter on" type="button" data-format="mermaid">Mermaid</button>
+      <button class="filter" type="button" data-format="markdown">Markdown</button>
+    </div>
+    <pre id="exportText"></pre>
+    <div class="row"><button class="btn" type="button" id="exportDownload">Download</button><button class="btn" type="button" id="exportCopy">Copy</button><button class="btn primary" type="button" id="exportClose">Close</button></div>
+  </div>
+</div>
+
+<div class="modal-bg" id="devicesModal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="devicesTitle">
+    <h3 id="devicesTitle">Devices</h3>
+    <div class="sub">A paired app (Flutter, phone or emulator) can send notes and read the flow, nothing else. From a terminal: <code>tapnote pair</code> and <code>tapnote devices</code></div>
+    <div class="label">Pair a device</div>
+    <div class="pair-box" id="pairBox">
+      <div id="pairCodeArea"><button class="btn primary" type="button" id="pairBtn">Get a pairing code</button></div>
+      <div class="pair-meta">In your app, tap the tapnote bubble, enter this address and the code:</div>
+      <div class="addr" id="pairAddr"></div>
+    </div>
+    <div class="label">Paired</div>
+    <div class="dev-list" id="devList"></div>
+    <div class="row"><button class="btn primary" type="button" id="devicesClose">Close</button></div>
+  </div>
+</div>
+
+<script src="/studio.js"></script>
+<script>
+(() => {
+  'use strict';
+  const $ = (id) => document.getElementById(id);
+  const KEY = `tapnote-token:${location.host}`;
+  const LABEL = { queued: 'Queued', running: 'Working', needs_answer: 'Needs answer', done: 'Done' };
+  const FILTERS = [['all', 'All'], ['queued', 'Queued'], ['running', 'Working'], ['needs_answer', 'Needs answer'], ['done', 'Done']];
+  const ORDER = { running: 0, needs_answer: 1, queued: 2, done: 3 };
+
+  // The token arrives in the fragment (#token=...), which the browser never sends to a server.
+  const hash = new URLSearchParams(location.hash.slice(1));
+  if (hash.get('token')) {
+    localStorage.setItem(KEY, hash.get('token'));
+    history.replaceState(null, '', location.pathname + location.search);
+  }
+  let token = localStorage.getItem(KEY);
+
+  const state = { notes: new Map(), paused: false, filter: 'all', selected: null, outputs: new Map(), drafts: new Map(), confirm: null, lastOutput: null };
+  let events = null;
+
+  /* ----------------------------------------------------------------- api */
+  async function api(method, path, body) {
+    const res = await fetch(path, {
+      method,
+      headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) { showConnect(); throw new Error('The link is out of date. Run `tapnote open` again.'); }
+    if (!res.ok) throw new Error(data?.error?.message || `Request failed (${res.status})`);
+    return data;
+  }
+  const act = (fn) => async (...args) => {
+    try { await fn(...args); } catch (e) { toast(e.message, true); }
+  };
+
+  /* ------------------------------------------------------------- helpers */
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === 'class') node.className = v;
+      else if (k.startsWith('on')) node.addEventListener(k.slice(2), v);
+      else if (k in node && k !== 'list') node[k] = v;
+      else node.setAttribute(k, v);
+    }
+    for (const c of children.flat(Infinity)) if (c != null && c !== false) node.append(c instanceof Node ? c : String(c));
+    return node;
+  }
+  let toastTimer;
+  function toast(message, isError) {
+    const t = $('toast');
+    t.textContent = message;
+    t.className = `toast${isError ? ' err' : ''}`;
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => (t.hidden = true), isError ? 6000 : 2500);
+  }
+  function source(s) { return s ? `${s.file}${s.line ? `:${s.line}` : ''}${s.line && s.column ? `:${s.column}` : ''}` : ''; }
+  function parseSource(text) {
+    const m = /^(.*?)(?::(\d+))?(?::(\d+))?$/.exec(text.trim());
+    if (!m || !m[1]) return undefined;
+    return { file: m[1], line: m[2] ? Number(m[2]) : undefined, column: m[3] ? Number(m[3]) : undefined };
+  }
+  function ago(iso) {
+    const s = Math.max(0, (Date.now() - Date.parse(iso)) / 1000);
+    if (s < 60) return 'just now';
+    if (s < 3600) return `${Math.floor(s / 60)} min ago`;
+    if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+    return new Date(iso).toLocaleDateString();
+  }
+  function sorted() {
+    return [...state.notes.values()].sort((a, b) => ORDER[a.status] - ORDER[b.status] || (a.status === 'done' ? Date.parse(b.finishedAt || b.updatedAt) - Date.parse(a.finishedAt || a.updatedAt) : a.rank - b.rank));
+  }
+
+  /* -------------------------------------------------------------- render */
+  function renderTop() {
+    renderAgentStatus();
+    $('pauseBtn').textContent = state.paused ? 'Resume queue' : 'Pause queue';
+    const counts = { all: state.notes.size, queued: 0, running: 0, needs_answer: 0, done: 0 };
+    for (const n of state.notes.values()) counts[n.status]++;
+    const f = $('filters');
+    f.replaceChildren(...FILTERS.map(([key, label]) => el('button', {
+      type: 'button', role: 'tab', class: `filter${state.filter === key ? ' on' : ''}`, 'aria-selected': String(state.filter === key),
+      onclick: () => { state.filter = key; render(); },
+    }, label, el('span', { class: `count${key === 'needs_answer' && counts[key] ? ' warn' : ''}` }, counts[key]))));
+    document.title = counts.needs_answer ? `(${counts.needs_answer}) tapnote` : 'tapnote';
+    const open = counts.queued + counts.running + counts.needs_answer;
+    $('inboxCount').textContent = open;
+    $('inboxCount').className = `count${counts.needs_answer ? ' warn' : ''}`;
+  }
+
+  function noteCard(n) {
+    const t = n.target || {};
+    const meta = el('div', { class: 'meta' },
+      t.component && el('span', { class: 'comp' }, `<${t.component}>`),
+      t.source && el('span', { class: 'mono' }, source(t.source)),
+      !t.source && t.selector && el('span', { class: 'mono' }, t.selector),
+      t.page && el('span', {}, `page: ${t.page}`),
+      n.linkTo && el('span', {}, `→ leads to: ${n.linkTo}`),
+      t.platform && el('span', {}, t.platform),
+      n.worker && n.status === 'running' && el('span', {}, `by ${n.worker}`),
+      el('span', {}, ago(n.updatedAt)),
+    );
+    const qa = n.exchanges?.length ? el('div', { class: 'qa' }, n.exchanges.map((x) => [
+      el('div', { class: 'q' }, x.question),
+      x.answer && el('div', { class: 'a' }, x.answer),
+    ])) : null;
+
+    let reply = null;
+    if (n.status === 'needs_answer') {
+      const input = el('input', {
+        placeholder: 'Your answer', 'aria-label': `Answer for note ${n.id}`, 'data-reply': n.id, maxLength: 4000,
+        value: state.drafts.get(n.id) || '',
+        oninput: (e) => state.drafts.set(n.id, e.target.value),
+        onclick: (e) => e.stopPropagation(),
+      });
+      const send = act(async () => {
+        const answer = input.value.trim();
+        if (!answer) return input.focus();
+        await api('POST', `/api/notes/${n.id}/reply`, { answer });
+        state.drafts.delete(n.id);
+        toast(`Note #${n.id} is back at the front of the queue.`);
+      });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); });
+      reply = el('div', { class: 'reply' }, input, el('button', { class: 'btn primary sm', type: 'button', onclick: (e) => { e.stopPropagation(); send(); } }, 'Send'));
+    }
+
+    const result = n.status === 'done' && n.result ? [
+      el('div', { class: 'summary' }, n.result.summary || 'Done'),
+      n.result.filesChanged?.length ? el('div', { class: 'files' }, n.result.filesChanged.map((f) => el('div', {}, f))) : null,
+    ] : null;
+
+    const button = (label, fn, cls = '') => el('button', { class: `btn sm ${cls}`, type: 'button', onclick: (e) => { e.stopPropagation(); act(fn)(); } }, label);
+    const confirmKey = `rm-${n.id}`;
+    const actions = el('div', { class: 'actions' },
+      n.status === 'queued' && button('Move to front', () => api('POST', `/api/notes/${n.id}/move-to-front`)),
+      (n.status === 'done' || n.status === 'needs_answer') && button(n.status==='done'?'Run again':'Requeue', () => api('POST', `/api/notes/${n.id}/requeue`)),
+      n.status === 'running' && button('Stop and requeue', () => api('POST', `/api/notes/${n.id}/requeue`)),
+      n.status !== 'running' && (state.confirm === confirmKey
+        ? button('Delete for good?', async () => { state.confirm = null; await api('DELETE', `/api/notes/${n.id}`); }, 'danger')
+        : button('Delete', () => { state.confirm = confirmKey; render(); setTimeout(() => { if (state.confirm === confirmKey) { state.confirm = null; render(); } }, 4000); }, 'danger')),
+    );
+
+    const shot = t.screenshot ? el('img', { class: 'shot', alt: `Screenshot for note ${n.id}`, loading: 'lazy', src: `/api/shots/${encodeURIComponent(t.screenshot.split('/').pop())}?token=${encodeURIComponent(token)}` }) : null;
+
+    return el('article', {
+      class: `note ${n.status}${state.selected === n.id ? ' sel' : ''}`, 'data-id': n.id, tabIndex: 0,
+      onclick: () => select(n.id),
+      onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) select(n.id); },
+    }, shot, el('div', { class: 'body' },
+      el('div', { class: 'note-top' }, el('span', { class: 'nid' }, `#${n.id}`), el('span', { class: `pill ${n.status}` }, LABEL[n.status])),
+      el('div', { class: 'note-text' }, n.text), meta, qa, reply, result, actions));
+  }
+
+  function renderList() {
+    const focused = document.activeElement?.dataset?.reply;
+    const notes = sorted().filter((n) => state.filter === 'all' || n.status === state.filter);
+    const list = $('list');
+    if (!notes.length) {
+      list.replaceChildren(el('div', { class: 'empty' }, state.notes.size
+        ? 'No notes here.'
+        : ['No notes yet. Write one above, or run ', el('code', {}, 'tapnote add "…"'), ' in your terminal.']));
+    } else {
+      list.replaceChildren(...notes.map(noteCard));
+    }
+    if (focused) {
+      const input = list.querySelector(`[data-reply="${focused}"]`);
+      if (input) { input.focus(); input.setSelectionRange(input.value.length, input.value.length); }
+    }
+  }
+
+  function renderTerm() {
+    const running = [...state.notes.values()].find((n) => n.status === 'running');
+    // With nothing selected, follow the running note, or else the last note that printed something.
+    const id = state.selected ?? running?.id ?? (state.notes.has(state.lastOutput) ? state.lastOutput : null);
+    const note = id != null ? state.notes.get(id) : null;
+    const term = $('term');
+    $('termTitle').textContent = note ? `#${note.id} ${note.text.length > 48 ? `${note.text.slice(0, 48)}…` : note.text}` : '';
+    const output = id != null ? state.outputs.get(id) : undefined;
+    const stick = term.scrollTop + term.clientHeight >= term.scrollHeight - 8;
+    if (output) {
+      term.className = '';
+      term.textContent = output;
+    } else {
+      term.className = 'dim';
+      term.textContent = !note
+        ? 'Select a note to see what the agent did.\n\nOpen Agents to start a background worker. MCP agents show their progress in their own window.'
+        : note.status === 'running'
+          ? `Note #${note.id} is being worked on${note.worker ? ` by ${note.worker}` : ''}.\n\nLive output appears here when the note is run with \`tapnote run\`.`
+          : 'No output for this note.';
+    }
+    if (stick) term.scrollTop = term.scrollHeight;
+  }
+
+  function render() { renderTop(); renderList(); renderTerm(); }
+
+  /* ------------------------------------------------------------- actions */
+  async function loadOutput(id) {
+    if (id == null || state.outputs.has(id)) return;
+    try {
+      const { output } = await api('GET', `/api/notes/${id}/output`);
+      if (output && !state.outputs.has(id)) state.outputs.set(id, output);
+    } catch { /* shown as "no output" */ }
+    renderTerm();
+  }
+  function select(id) {
+    state.selected = state.selected === id ? null : id;
+    render();
+    loadOutput(state.selected);
+  }
+
+  $('pauseBtn').addEventListener('click', act(async () => {
+    const s = await api('POST', `/api/queue/${state.paused ? 'resume' : 'pause'}`);
+    state.paused = s.paused;
+    renderTop();
+  }));
+
+  // Decode locally, then submit only the confirmed region through the existing note API.
+  const crop = $('cropCanvas'), dialog = $('cropDialog');
+  let bitmap = null, selection = null, dragStart = null, screenshot, shotTarget, cropTarget;
+  function resetShot() {
+    screenshot = undefined;
+    shotTarget = undefined;
+    $('shotPreview').removeAttribute('src');
+    $('shotDraft').hidden = true;
+    $('chooseShot').textContent = '+ Screenshot';
+  }
+  function drawCrop() {
+    const ctx = crop.getContext('2d');
+    const {x,y,w,h} = selection;
+    ctx.clearRect(0, 0, crop.width, crop.height);
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.fillStyle = 'rgba(0,0,0,.64)';
+    ctx.beginPath();
+    ctx.rect(0, 0, crop.width, crop.height);
+    ctx.rect(x,y,w,h);
+    ctx.fill('evenodd');
+    ctx.strokeStyle = '#ffd24a';
+    ctx.lineWidth = 2 * crop.width / (crop.clientWidth || crop.width);
+    ctx.strokeRect(x,y,w,h);
+    $('cropSize').textContent = w + ' × ' + h + ' px';
+    $('cropUse').disabled = !w || !h;
+  }
+  function wholeImage() {
+    selection = {x:0, y:0, w:crop.width, h:crop.height};
+    drawCrop();
+  }
+  async function openShot(file) {
+    if (!file || dialog.open) return;
+    if (!['image/png','image/jpeg','image/webp'].includes(file.type)) throw new Error('Choose a PNG, JPEG or WebP screenshot.');
+    const image = await createImageBitmap(file);
+    if (dialog.open || image.width * image.height > 32000000) {
+      image.close();
+      if (!dialog.open) throw new Error('Choose an image under 32 megapixels.');
+      return;
+    }
+    bitmap = image;
+    cropTarget = undefined;
+    crop.width = image.width;
+    crop.height = image.height;
+    dialog.showModal();
+    wholeImage();
+  }
+  $('chooseShot').onclick = () => $('shotFile').click();
+  $('shotFile').onchange = act(async () => {
+    const file = $('shotFile').files[0];
+    $('shotFile').value = '';
+    await openShot(file);
+  });
+  $('compose').addEventListener('paste', act(async (e) => {
+    const file = e.clipboardData?.files[0];
+    if (!file) return;
+    e.preventDefault();
+    await openShot(file);
+  }));
+  function cropPoint(e) {
+    const r = crop.getBoundingClientRect();
+    const pixel = (pos, size, total) => Math.max(0, Math.min(total, Math.round(pos * total / size)));
+    return {x:pixel(e.clientX-r.left,r.width,crop.width), y:pixel(e.clientY-r.top,r.height,crop.height)};
+  }
+  crop.onpointerdown = (e) => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    crop.setPointerCapture(e.pointerId);
+    dragStart = {...cropPoint(e), id:e.pointerId};
+  };
+  crop.onpointermove = crop.onpointerup = (e) => {
+    if (dragStart?.id !== e.pointerId) return;
+    const {x,y} = cropPoint(e);
+    selection = { x:Math.min(x,dragStart.x), y:Math.min(y,dragStart.y), w:Math.abs(x-dragStart.x), h:Math.abs(y-dragStart.y) };
+    if (e.type === 'pointerup') dragStart = null;
+    drawCrop();
+  };
+  crop.onpointercancel = () => { dragStart = null; };
+  $('cropReset').onclick = wholeImage;
+  $('cropCancel').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    bitmap?.close();
+    bitmap = selection = dragStart = null;
+    crop.width = crop.height = 0;
+  };
+  $('cropUse').onclick = () => {
+    const {x,y,w,h} = selection;
+    const output = document.createElement('canvas');
+    output.width = w;
+    output.height = h;
+    output.getContext('2d').drawImage(bitmap,x,y,w,h,0,0,w,h);
+    let data = output.toDataURL('image/png');
+    if (data.length > 5333333) data = output.toDataURL('image/jpeg', .88);
+    if (data.length > 5333333 || data === 'data:,') {
+      $('cropSize').textContent = 'Over 4 MB. Select a smaller area.';
+      return;
+    }
+    screenshot = data;
+    shotTarget = cropTarget ? {...cropTarget, selector: `Screen region (${x}, ${y}), ${w} × ${h} px`} : undefined;
+    $('shotPreview').src = screenshot;
+    $('shotInfo').textContent = w + ' × ' + h + ' px';
+    $('shotDraft').hidden = false;
+    $('chooseShot').textContent = 'Replace screenshot';
+    dialog.close();
+    $('newText').focus();
+  };
+  $('removeShot').onclick = resetShot;
+
+  $('compose').addEventListener('submit', act(async (e) => {
+    e.preventDefault();
+    if ($('addBtn').disabled || dialog.open) return;
+    const text = $('newText').value.trim();
+    if (!text) return $('newText').focus();
+    const file = $('newFile').value.trim();
+    const component = $('newComponent').value.trim();
+    const target = {...shotTarget};
+    if (file) target.source = parseSource(file);
+    if (component) target.component = component;
+    $('addBtn').disabled = true;
+    try {
+      if ($('notePage').value) target.page = $('notePage').value;
+      const linkTo = $('noteLink').value || undefined;
+      const { note } = await api('POST', '/api/notes', { text, target, linkTo, screenshot, priority: $('newNext').checked ? 'next' : 'normal' });
+      $('notePage').value = $('noteLink').value = '';
+      resetShot();
+      state.notes.set(note.id, note);
+      $('newText').value = ''; $('newFile').value = ''; $('newComponent').value = ''; $('newNext').checked = false;
+      toast(`Note #${note.id} queued.`);
+      render();
+    } finally {
+      $('addBtn').disabled = false;
+    }
+  }));
+  $('newText').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('compose').requestSubmit();
+  });
+
+  /* ---------------------------------------------------------------- flow */
+  const NW = 236, NH = 222;
+  const PAGE_STATUS = { built: 'Built', planned: 'Planned', found: 'Found in code' };
+  const LINK_STATUS = { built: 'Works', planned: 'Planned', pending: 'Agent is building it' };
+  const ID_RE = /^[a-z0-9][a-z0-9_-]*$/i;
+  const fl = {
+    flow: null, selected: null, dirty: false, error: '', lastSaved: '', timer: null,
+    drag: null, connect: null, confirm: null, autoIds: new Set(), drafts: new Map(),
+    view: ['live','flow'].includes(localStorage.getItem('tapnote-view')) ? localStorage.getItem('tapnote-view') : 'inbox',
+  };
+  let savePromise = null;
+
+  const pageById = (id) => fl.flow.pages.find((p) => p.id === id);
+  const linkById = (id) => fl.flow.links.find((l) => l.id === id);
+  const pageName = (id) => pageById(id)?.name || id;
+  const slug = (text) => text.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'page';
+  function uniqueId(base, taken) { let id = base, i = 2; while (taken.has(id)) id = `${base}-${i++}`; return id; }
+  function svg(tag, attrs) {
+    const node = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    return node;
+  }
+  const overlaps = (x, y, skip) => fl.flow.pages.some((q) => q !== skip && q.position && Math.abs(q.position.x - x) < NW + 20 && Math.abs(q.position.y - y) < NH + 20);
+
+  /** Pages without a position get the next free spot in a grid, so a hand-written flow.json still shows up. */
+  function placeMissing() {
+    // Older maps used 92px-high cards. Preserve their rows, moving only collisions.
+    const placed=[];
+    for(const p of fl.flow.pages.filter(p=>p.position).sort((a,b)=>a.position.y-b.position.y)){
+      for(const q of placed){
+        if(Math.abs(q.x-p.position.x)<NW+16 && Math.abs(p.position.y-q.y)<NH+16)
+          p.position.y=q.y+NH+76;
+      }
+      placed.push(p.position);
+      placed.sort((a,b)=>a.y-b.y);
+    }
+    for (const p of fl.flow.pages) {
+      if (p.position) continue;
+      for (let slot = 0; ; slot++) {
+        const x = 40 + (slot % 4) * 406, y = 40 + Math.floor(slot / 4) * 320;
+        if (!overlaps(x, y, p)) { p.position = { x, y }; break; }
+      }
+    }
+  }
+  function setFlow(flow) {
+    fl.flow = structuredClone(flow);
+    for (const [id,label] of [['notePage','Current page (optional)'],['noteLink','Link to (optional)']]) {
+      const select=$(id), previous=select.value;
+      select.replaceChildren(new Option(label,''), ...flow.pages.map(p=>new Option(p.name,p.id)));
+      select.value=flow.pages.some(p=>p.id===previous)?previous:'';
+    }
+    fl.lastSaved = JSON.stringify(flow);
+    placeMissing();
+    if (fl.selected && !(fl.selected.type === 'page' ? pageById(fl.selected.id) : linkById(fl.selected.id))) fl.selected = null;
+  }
+
+  /* saving */
+  function problem() {
+    const ids = new Set();
+    for (const p of fl.flow.pages) {
+      if (!p.name.trim()) return 'a page has no name';
+      if (!ID_RE.test(p.id)) return `page id "${p.id}" can only use letters, numbers, - and _`;
+      if (ids.has(p.id)) return `two pages use the id "${p.id}"`;
+      ids.add(p.id);
+    }
+    for (const l of fl.flow.links) if (!l.trigger.trim()) return `the link ${pageName(l.from)} → ${pageName(l.to)} needs a trigger`;
+    return '';
+  }
+  function clean(flow) {
+    const strip = (o) => {
+      const c = { ...o };
+      for (const k of ['route', 'source', 'description']) if (typeof c[k] === 'string' && !c[k].trim()) delete c[k];
+      return c;
+    };
+    return { ...flow, pages: flow.pages.map(strip), links: flow.links.map(strip) };
+  }
+  function changed() {
+    fl.dirty = true;
+    clearTimeout(fl.timer);
+    fl.timer = setTimeout(saveFlow, 500);
+    renderSaved();
+  }
+  /** Saves now if there are changes. Resolves to false when the flow could not be saved. */
+  async function saveFlow() {
+    clearTimeout(fl.timer);
+    while (savePromise) await savePromise;
+    if (!fl.dirty) return !fl.error;
+    fl.error = problem();
+    if (fl.error) { renderSaved(); return false; }
+    fl.dirty = false;
+    savePromise = api('PUT', '/api/flow', { flow: clean(fl.flow) })
+      .then(({ flow }) => { fl.lastSaved = JSON.stringify(flow); })
+      .catch((e) => { fl.error = e.message; fl.dirty = true; })
+      .finally(() => { savePromise = null; renderSaved(); });
+    renderSaved();
+    await savePromise;
+    return !fl.error;
+  }
+  function renderSaved() {
+    const s = $('flowSaved');
+    s.className = `file mono${fl.error ? ' err' : ''}`;
+    s.textContent = fl.error ? `Not saved: ${fl.error}` : fl.dirty || savePromise ? '.tapnote/flow.json · saving…' : '.tapnote/flow.json · saved';
+  }
+  function onFlowEvent(flow) {
+    if (!fl.flow) return setFlow(flow);
+    if (JSON.stringify(flow) === fl.lastSaved) return; // our own save coming back
+    if (fl.dirty || savePromise || fl.drag || fl.connect) {
+      // Keep local edits, but take links that an agent has just finished building, or that were
+      // just recorded (new since our last save, between pages we still have).
+      const saved = new Set((fl.lastSaved ? JSON.parse(fl.lastSaved).links : []).map((l) => l.id));
+      for (const l of flow.links) {
+        const mine = linkById(l.id);
+        if (mine && l.status === 'built') {
+          mine.status = 'built';
+          if(l.anchor) mine.anchor = l.anchor;
+        }
+        else if (!mine && !saved.has(l.id) && pageById(l.from) && pageById(l.to)) fl.flow.links.push(l);
+      }
+      if (!fl.drag && !fl.connect) renderEdges();
+      return;
+    }
+    setFlow(flow);
+    renderFlow();
+  }
+
+  /* drawing */
+  function openNotes(pageId) {
+    let count = 0;
+    for (const n of state.notes.values()) if (n.target?.page === pageId && n.status !== 'done') count++;
+    return count;
+  }
+  const previews = new Map();
+  const previewKey = p => JSON.stringify([p.id,p.route]);
+  const previewFor = p => {
+    const image=previews.get(previewKey(p));
+    return image?.src ? image : null;
+  };
+  async function decodePreview(key,src) {
+    const image = new Image();
+    image.src=src;
+    await image.decode();
+    if(previews.get(key)!==src)return;
+    const scale=Math.min(216/image.width,152/image.height);
+    const w=image.width*scale,h=image.height*scale;
+    previews.set(key,{src,w,h,x:(NW-w)/2,y:58+(152-h)/2});
+    if(fl.view==='flow'&&!fl.drag&&!fl.connect)renderFlow();
+  }
+  async function storePreview(body) {
+    const {id}=await agentPost('preview',body);
+    const p=id && pageById(id);
+    if(!p)return;
+    const key=previewKey(p);
+    previews.set(key,body.image);
+    if(body.image) await decodePreview(key,body.image);
+    else renderFlow();
+    return true;
+  }
+  function loadPreviews(){
+    for(const p of fl.flow.pages){
+      const key=previewKey(p);
+      if(previews.has(key))continue;
+      previews.set(key,null);
+      agentPost('preview',{id:p.id}).then(({image})=>{
+        if(!image || previews.get(key)!==null)return;
+        previews.set(key,image);
+        return decodePreview(key,image);
+      }).catch(()=>previews.delete(key));
+    }
+  }
+  const camera={x:0,y:0,z:1},wrap=$('canvasWrap');
+  function sizeCanvas() {
+    const {x,y,z}=camera;
+    $('flowInner').style.transform='translate('+x+'px,'+y+'px) scale('+z+')';
+    wrap.style.backgroundPosition=x+'px '+y+'px';
+    const step=z<0.45?88*z:22*z;
+    wrap.style.backgroundSize=step+'px '+step+'px';
+    $('flowZoom').textContent=Math.round(z*100)+'%';
+  }
+  function zoomAt(value,x=wrap.clientWidth/2,y=wrap.clientHeight/2){
+    const z=Math.min(6,Math.max(0.025,value));
+    camera.x=x-(x-camera.x)*z/camera.z;
+    camera.y=y-(y-camera.y)*z/camera.z;
+    camera.z=z;
+    sizeCanvas();
+  }
+  function fitFlow(){
+    const points=fl.flow.pages.map(p=>p.position);
+    if(!points.length)return;
+    const xs=points.map(p=>p.x),ys=points.map(p=>p.y);
+    const x=Math.min(...xs),y=Math.min(...ys);
+    const w=Math.max(...xs)-x+NW,h=Math.max(...ys)-y+NH;
+    camera.z=Math.min(1.35,wrap.clientWidth/(w+100),wrap.clientHeight/(h+120));
+    camera.x=(wrap.clientWidth-w*camera.z)/2-x*camera.z;
+    camera.y=(wrap.clientHeight-h*camera.z)/2-y*camera.z;
+    sizeCanvas();
+  }
+  $('fitFlow').onclick=fitFlow;
+  $('zoomIn').onclick=()=>zoomAt(camera.z*1.25);
+  $('zoomOut').onclick=()=>zoomAt(camera.z/1.25);
+  $('flowZoom').onclick=()=>zoomAt(1);
+  $('tidyFlow').onclick=()=>{
+    const cols=Math.max(2,Math.ceil(Math.sqrt(fl.flow.pages.length)));
+    fl.flow.pages.forEach((p,i)=>p.position={x:40+(i%cols)*406,y:40+Math.floor(i/cols)*320});
+    changed();renderFlow();fitFlow();
+  };
+  wrap.addEventListener('wheel',e=>{
+    e.preventDefault();
+    if(fl.drag||fl.connect)return;
+    const r=wrap.getBoundingClientRect();
+    zoomAt(camera.z*Math.exp(-e.deltaY*(e.deltaMode?0.045:0.0015)),e.clientX-r.left,e.clientY-r.top);
+  },{passive:false});
+  function renderNodes() {
+    $('nodeLayer').replaceChildren(...fl.flow.pages.map((p) => {
+      const open = openNotes(p.id);
+      const sel = fl.selected?.type === 'page' && fl.selected.id === p.id;
+      const node = el('div', {
+        class: `node ${p.status}${sel ? ' sel' : ''}`, 'data-id': p.id, tabIndex: 0, role: 'button', 'aria-label': `Page ${p.name}`,
+        onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) selectFlow({ type: 'page', id: p.id }); },
+      },
+      el('div', { class: 'node-head' }, el('span', { class: 'sdot' }), el('span', { class: 'name' }, p.name || 'Untitled page'),
+        open ? el('span', { class: 'nbadge', title: `${open} open note${open > 1 ? 's' : ''}` }, open) : null),
+      el('div', { class: 'node-line' }, p.route || ''),
+      el('div', { class: 'previewBox' }, previewFor(p) ?
+        el('img',{src:previewFor(p).src,draggable:false,alt:p.name+' preview',title:'Drag from a component to a destination page'}) :
+        (p.status==='planned'?'Add a screenshot':'Scan routes to preview')),
+      el('span', { class: 'port in' }),
+      el('span', { class: 'port out', title: 'Drag to another page to link them' }));
+      node.style.left = `${p.position.x}px`;
+      node.style.top = `${p.position.y}px`;
+      return node;
+    }));
+  }
+  function edgeGeom(link, nth) {
+    const a = pageById(link.from)?.position, b = pageById(link.to)?.position;
+    if (!a || !b) return null;
+    const image=previewFor(pageById(link.from));
+    if(image && link.anchor && link.from!==link.to){
+      const x=a.x+image.x+link.anchor.x*image.w,y=a.y+image.y+link.anchor.y*image.h;
+      const dx=b.x-a.x,dy=b.y-a.y;
+      const horizontal=Math.abs(dx)>=NW || Math.abs(dy)<NH;
+      const direction=(horizontal?dx:dy)>=0?1:-1;
+      const sx=horizontal?a.x+(direction>0?NW:0):x, sy=horizontal?y:a.y+(direction>0?NH:0);
+      const tx=horizontal?b.x+(direction>0?0:NW):b.x+NW/2+Math.min(75,nth*16);
+      const ty=horizontal?b.y+NH/2+Math.min(80,nth*16):b.y+(direction>0?0:NH);
+      const hx=horizontal?direction*Math.max(24,Math.abs(tx-sx)*0.45):0;
+      const hy=horizontal?0:direction*Math.max(24,Math.abs(ty-sy)*0.45);
+      return {pin:[x,y,sx,sy],path:`M${sx},${sy} C${sx+hx},${sy+hy} ${tx-hx},${ty-hy} ${tx},${ty}`,
+        mid:[(sx+tx)/2,(sy+ty)/2+nth*20]};
+    }
+    let d, shift = 0;
+    if (link.from === link.to) {                                   // loop on the card itself
+      d = [a.x + NW - 50, a.y, a.x + NW - 50, a.y - 70, a.x + NW + 70, a.y + NH / 2, a.x + NW + 2, a.y + NH / 2];
+      shift = nth * 24;
+    } else if (b.x > a.x + NW + 30) {                              // left to right
+      const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, dx = Math.max(50, (x2 - x1) / 2);
+      d = [x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2];
+      shift = nth * 24;
+    } else if (Math.abs(b.x - a.x) < NW + 30 && Math.abs(b.y - a.y) > NH + 20) { // same column
+      const down = b.y > a.y, s = down ? -18 : 18;
+      const x1 = a.x + NW / 2 + s, y1 = down ? a.y + NH : a.y, x2 = b.x + NW / 2 + s, y2 = down ? b.y : b.y + NH, dy = (y2 - y1) / 2;
+      d = [x1, y1, x1, y1 + dy, x2, y2 - dy, x2, y2];
+      shift = nth * 24;
+    } else {                                                       // backwards: loop under the cards
+      const x1 = a.x + NW / 2 + 20, y1 = a.y + NH, x2 = b.x + NW / 2 - 20, y2 = b.y + NH;
+      const low = Math.max(y1, y2) + 70 + nth * 30;
+      d = [x1, y1, x1, low, x2, low, x2, y2];
+    }
+    const mid = [(d[0] + 3 * d[2] + 3 * d[4] + d[6]) / 8, (d[1] + 3 * d[3] + 3 * d[5] + d[7]) / 8 + shift];
+    return { path: `M${d[0]},${d[1]} C${d[2]},${d[3]} ${d[4]},${d[5]} ${d[6]},${d[7]}`, mid };
+  }
+  function renderEdges() {
+    const seen = new Map(), paths = [], labels = [],leaders=[];
+    const pinned=new Set(fl.flow.links.filter(l=>l.anchor).map(l=>l.from+'>'+l.to));
+    for (const link of fl.flow.links) {
+      if(link.recorded && !link.anchor && link.trigger.startsWith('open ') && pinned.has(link.from+'>'+link.to) && fl.selected?.id!==link.id)continue;
+      if(link.shared && !(fl.selected?.type==='page' && fl.selected.id===link.from) && !(fl.selected?.type==='link' && fl.selected.id===link.id))continue;
+      const key = `${link.from}>${link.to}`, nth = seen.get(key) || 0;
+      seen.set(key, nth + 1);
+      const g = edgeGeom(link, nth);
+      if (!g) continue;
+      const sel = fl.selected?.type === 'link' && fl.selected.id === link.id;
+      const style=link.status+(g.pin?' pinned':'')+(sel?' sel':'');
+      if(g.pin){
+        const [x,y,sx,sy]=g.pin;
+        leaders.push(svg('path',{d:`M${x},${y} L${sx},${sy}`}),svg('circle',{cx:x,cy:y,r:sel?8:5,'data-link':link.id}));
+      }
+      paths.push(svg('path', { class:'edge '+style,d:g.path,'marker-end':`url(#${sel ? 'arS' : g.pin || link.status === 'pending' ? 'arP' : 'ar'})` }));
+      const label = el('button', {
+        type: 'button', class:'elabel '+style, 'data-link': link.id,
+        title: `${pageName(link.from)} → ${pageName(link.to)}: ${link.trigger}`,
+      }, link.trigger || '(no trigger)');
+      label.style.left = `${g.mid[0]}px`;
+      label.style.top = `${g.mid[1]}px`;
+      labels.push(label);
+    }
+    $('edgeG').replaceChildren(...paths);
+    $('leaders').replaceChildren(...leaders);
+    $('labelLayer').replaceChildren(...labels);
+  }
+
+  /* side panel */
+  function field(label, control, hint) {
+    return el('label', { class: 'field' }, el('span', {}, label), control, hint);
+  }
+  function selectBox(options, value, onchange, key) {
+    const s = el('select', { 'data-f': key, onchange: (e) => onchange(e.target.value) },
+      Object.entries(options).map(([v, label]) => el('option', { value: v }, label)));
+    s.value = value;
+    return s;
+  }
+  function confirmButton(key, label, sure, fn) {
+    return el('button', {
+      type: 'button', class: 'btn sm danger',
+      onclick: () => {
+        if (fl.confirm !== key) {
+          fl.confirm = key; renderSide();
+          setTimeout(() => { if (fl.confirm === key) { fl.confirm = null; renderSide(); } }, 4000);
+          return;
+        }
+        fl.confirm = null; fn();
+      },
+    }, fl.confirm === key ? sure : label);
+  }
+  function linkRow(l, other, arrow) {
+    return el('button', { type: 'button', class: 'linkrow', onclick: () => selectFlow({ type: 'link', id: l.id }) },
+      el('span', {}, arrow),
+      el('span', { class: 'grow' }, el('b', {}, pageName(other)), el('span', { class: 'mono' }, ` · ${l.trigger}`)),
+      l.status !== 'built' && el('span', { class: `pill${l.status === 'pending' ? ' running' : ''}` }, l.status === 'pending' ? 'building' : 'planned'));
+  }
+  function renamePage(p, id) {
+    for (const l of fl.flow.links) { if (l.from === p.id) l.from = id; if (l.to === p.id) l.to = id; }
+    if (fl.autoIds.delete(p.id)) fl.autoIds.add(id);
+    if (fl.drafts.has(p.id)) { fl.drafts.set(id, fl.drafts.get(p.id)); fl.drafts.delete(p.id); }
+    p.id = id;
+    if (fl.selected?.type === 'page') fl.selected.id = id;
+  }
+  async function queueNote(body) {
+    if (!(await saveFlow())) throw new Error(`Fix the flow first: ${fl.error}`);
+    const { note } = await api('POST', '/api/notes', body);
+    state.notes.set(note.id, note);
+    return note;
+  }
+  function targetFor(p) {
+    const target = { page: p.id };
+    if (p.source) target.source = parseSource(p.source);
+    return target;
+  }
+
+  function pagePanel(p) {
+    const title = el('h3', {}, p.name || 'Untitled page');
+    const others = () => new Set(fl.flow.pages.filter((q) => q !== p).map((q) => q.id));
+    const idInput = el('input', { class: 'mono', value: p.id, 'data-f': 'id', spellcheck: false });
+    const idErr = el('div', { class: 'err' });
+    const set = (key, value) => {
+      if (value === '' && key !== 'name') delete p[key]; else p[key] = value;
+      renderNodes(); renderEdges(); changed();
+    };
+    const nameInput = el('input', {
+      value: p.name, 'data-f': 'name', maxLength: 80,
+      oninput: (e) => {
+        const name = e.target.value;
+        title.textContent = name || 'Untitled page';
+        // A page made here takes its id from its name until the id is changed by hand.
+        if (fl.autoIds.has(p.id)) { renamePage(p, uniqueId(slug(name), others())); idInput.value = p.id; }
+        set('name', name);
+      },
+    });
+    idInput.addEventListener('change', () => {
+      const id = idInput.value.trim();
+      idErr.textContent = !ID_RE.test(id) ? 'Use letters, numbers, - and _ only.' : others().has(id) ? 'Another page has this id.' : '';
+      idInput.classList.toggle('bad', !!idErr.textContent);
+      if (idErr.textContent || id === p.id) return;
+      fl.autoIds.delete(p.id);
+      renamePage(p, id);
+      renderNodes(); renderEdges(); changed();
+    });
+
+    const out = fl.flow.links.filter((l) => l.from === p.id);
+    const inc = fl.flow.links.filter((l) => l.to === p.id && l.from !== p.id);
+    const notes = [...state.notes.values()].filter((n) => n.target?.page === p.id)
+      .sort((a, b) => ORDER[a.status] - ORDER[b.status] || b.id - a.id);
+    const noteText = el('textarea', {
+      'data-f': 'pageNote', maxLength: 4000, value: fl.drafts.get(p.id) || '',
+      placeholder: p.status === 'planned' ? 'Build this page: …' : 'What should change on this page?',
+      oninput: (e) => fl.drafts.set(p.id, e.target.value),
+    });
+    const addNote = act(async () => {
+      const text = noteText.value.trim();
+      if (!text) return noteText.focus();
+      const note = await queueNote({ text, target: targetFor(p) });
+      fl.drafts.delete(p.id);
+      toast(`Note #${note.id} queued.`);
+      render(); renderNodes(); renderSide();
+    });
+    noteText.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) addNote(); });
+
+    return [
+      title,
+      el('div', { class: 'sub' }, p.status === 'planned' ? 'Planned: not in the code yet' : p.status === 'found' ? 'Found in your router' : 'Built'),
+      field('Name', nameInput),
+      field('Page preview', el('input',{type:'file',accept:'image/png,image/jpeg,image/webp',onchange:act(async(e)=>{
+        const file=e.target.files[0];
+        if(!file)return;
+        const bitmap=await createImageBitmap(file);
+        const scale=Math.min(1,1100/Math.max(bitmap.width,bitmap.height));
+        const canvas=document.createElement('canvas');
+        canvas.width=bitmap.width*scale;canvas.height=bitmap.height*scale;
+        canvas.getContext('2d').drawImage(bitmap,0,0,canvas.width,canvas.height);
+        bitmap.close();
+        await storePreview({id:p.id,image:canvas.toDataURL('image/jpeg',0.88)});
+      })}), 'Captured locally when you visit this page with Record flow on.'),
+      previewFor(p) ? el('button',{class:'btn sm',onclick:act(()=>storePreview({id:p.id,image:null}))},'Remove preview') : null,
+      field('Id', idInput, idErr),
+      field('Route', el('input', { class: 'mono', value: p.route || '', 'data-f': 'route', placeholder: '/order/:id', spellcheck: false, oninput: (e) => set('route', e.target.value.trim()) })),
+      field('Main source file', el('input', { class: 'mono', value: p.source || '', 'data-f': 'source', placeholder: 'src/pages/Order.tsx', spellcheck: false, oninput: (e) => set('source', e.target.value.trim()) })),
+      field('Status', selectBox(PAGE_STATUS, p.status, (v) => { set('status', v); renderSide(); }, 'status')),
+      field('What this page is for', el('textarea', { 'data-f': 'description', value: p.description || '', placeholder: 'e.g. Shows all tables. Busy tables are outlined in green.', oninput: (e) => set('description', e.target.value) })),
+      el('div', { class: 'sec' }, el('div', { class: 'label' }, `Leads to (${out.length})`),
+        out.length ? out.map((l) => linkRow(l, l.to, '→')) : el('div', { class: 'sub' }, 'No links yet. Drag from the ● on the card.')),
+      el('div', { class: 'sec' }, el('div', { class: 'label' }, `Comes from (${inc.length})`),
+        inc.length ? inc.map((l) => linkRow(l, l.from, '←')) : el('div', { class: 'sub' }, 'Nothing links here yet.')),
+      el('div', { class: 'sec' }, el('div', { class: 'label' }, `Notes (${notes.length})`),
+        notes.map((n) => el('button', { type: 'button', class: 'linkrow', title: 'Show in the Inbox', onclick: () => { setView('inbox'); state.selected = n.id; render(); loadOutput(n.id); } },
+          el('span', { class: 'nid' }, `#${n.id}`), el('span', { class: 'grow' }, n.text), el('span', { class: `pill ${n.status}` }, LABEL[n.status]))),
+        field('New note for this page', noteText),
+        el('button', { type: 'button', class: 'btn primary sm', onclick: addNote }, 'Add to queue')),
+      el('div', { class: 'sec' }, confirmButton(`page-${p.id}`, 'Delete page', `Delete page${out.length + inc.length ? ` and its ${out.length + inc.length} link${out.length + inc.length > 1 ? 's' : ''}` : ''}?`, () => {
+        fl.flow.pages = fl.flow.pages.filter((q) => q !== p);
+        fl.flow.links = fl.flow.links.filter((l) => l.from !== p.id && l.to !== p.id);
+        fl.autoIds.delete(p.id);
+        selectFlow(null); changed();
+      })),
+    ];
+  }
+
+  function linkPanel(l) {
+    const title = el('h3', {}, `${pageName(l.from)} → ${pageName(l.to)}`);
+    const set = (key, value) => {
+      delete l.scanned;
+      delete l.inferred;
+      if (value === '' && key === 'description') delete l[key]; else l[key] = value;
+      renderEdges(); changed();
+    };
+    const send = act(async () => {
+      if (!l.trigger.trim()) { $('side').querySelector('[data-f=trigger]')?.focus(); throw new Error('Say what the user does first, such as "tap Pay".'); }
+      delete l.scanned;
+      l.status = 'pending'; changed();
+      const from = pageById(l.from), to = pageById(l.to);
+      const note = await queueNote({
+        text: `Make "${l.trigger.trim()}" on the ${from.name} page go to ${to.name}.${l.description ? ` ${l.description.trim()}` : ''}`,
+        target: targetFor(from), linkTo: to.id,
+      });
+      toast(`Note #${note.id} queued. The link turns solid when the agent is done.`);
+      render(); renderFlow();
+    });
+    return [
+      title,
+      el('div', { class: 'sub' }, l.status === 'pending' ? 'Your agent is building this link.' : l.status === 'planned' ? 'Planned: not in the code yet' : l.inferred ? 'Detected from the widget and its Dart navigation code. The action was not run.' : l.scanned ? 'Mapped from a preview. Navigation has not been executed.' : l.recorded ? 'Recorded while you navigated the app' : 'Works in the app'),
+      field('Trigger: what the user does', el('input', { 'data-f': 'trigger', value: l.trigger, maxLength: 120, placeholder: 'tap Pay', oninput: (e) => set('trigger', e.target.value) })),
+      previewFor(pageById(l.from)) ? el('button',{class:'btn sm',onclick:()=>{
+        fl.pinLink=l.id; toast('Click the component on '+pageName(l.from)+' to position this wire.');
+      }},l.anchor?'Move component pin':'Pin to component') : null,
+      field('Status', selectBox(LINK_STATUS, l.status, (v) => { set('status', v); renderSide(); }, 'linkStatus')),
+      field('What should happen', el('textarea', { 'data-f': 'description', value: l.description || '', placeholder: 'e.g. Only if the order is paid. Otherwise show an error.', oninput: (e) => set('description', e.target.value) })),
+      el('div', { class: 'row-btns' },
+        el('button', { type: 'button', class: 'btn primary sm', onclick: send, title: 'Adds a note so your agent builds this link' }, l.status === 'built' ? 'Ask agent to change it' : 'Ask agent to build it'),
+        confirmButton(`link-${l.id}`, 'Delete link', 'Delete for good?', () => {
+          fl.flow.links = fl.flow.links.filter((x) => x !== l);
+          selectFlow(null); changed();
+        })),
+    ];
+  }
+
+  function overviewPanel() {
+    const toBuild = fl.flow.pages.filter((p) => p.status === 'planned').length + fl.flow.links.filter((l) => l.status !== 'built').length;
+    const stat = (n, label) => el('div', { class: 'stat' }, el('b', {}, n), el('span', {}, label));
+    const row = (mark, text) => el('div', {}, mark, text);
+    return [
+      el('h3', {}, 'Flow map'),
+      el('div', { class: 'sub' }, 'Every page in your app and how people move between them. Your agent reads this before it changes code.'),
+      el('div', { class: 'stats' }, stat(fl.flow.pages.length, 'pages'), stat(fl.flow.links.length, 'links'), stat(toBuild, 'to build')),
+      el('div', { class: 'label' }, 'Legend'),
+      el('div', { class: 'legend' },
+        row(el('span', { class: 'sdot' }), 'Built page'),
+        row(el('span', { class: 'sdot found' }), 'Found in your router'),
+        row(el('span', { class: 'sdot planned' }), 'Planned page (dashed)'),
+        row(el('span', { class: 'lg-line' }), 'Working link'),
+        row(el('span', { class: 'lg-line pl' }), 'Planned link'),
+        row(el('span', { class: 'lg-line p' }), 'Link your agent is building'),
+        row(el('span', { class: 'nbadge' }, '2'), 'Open notes on that page')),
+      el('div', { class: 'tip' }, el('b', {}, 'Tips'), el('br'),
+        'Drag from a component in a preview to its destination. A gold wire marks the tap.', el('br'),
+        'Drag a card header to move it. Use Fit to see every page.', el('br'),
+        'Select a card to reveal its shared navigation links.', el('br'),
+        'Click a card or a link label to describe what should happen.', el('br'),
+        'With recording on, each page you open in your app (with the tapnote script) adds its link.', el('br'),
+        'Changes save to .tapnote/flow.json by themselves. Commit it with your code.'),
+    ];
+  }
+
+  function renderSide() {
+    const side = $('side');
+    if (!fl.flow) return;
+    // Keep the cursor where it was when the panel is redrawn.
+    const active = side.contains(document.activeElement) ? document.activeElement : null;
+    const key = active?.dataset?.f;
+    const range = key && typeof active.selectionStart === 'number' ? [active.selectionStart, active.selectionEnd] : null;
+    const s = fl.selected;
+    const page = s?.type === 'page' && pageById(s.id);
+    const link = s?.type === 'link' && linkById(s.id);
+    side.replaceChildren(...(page ? pagePanel(page) : link ? linkPanel(link) : overviewPanel()));
+    if (key) {
+      const again = side.querySelector(`[data-f="${key}"]`);
+      if (again) { again.focus(); if (range) try { again.setSelectionRange(...range); } catch { /* not a text field */ } }
+    }
+  }
+  let framed=false;
+  function renderFlow() {
+    if (!fl.flow) return;
+    if(fl.view==='flow')loadPreviews();
+    if(!framed && wrap.clientWidth && wrap.clientHeight && fl.flow.pages.length){
+      framed=true;
+      if(fl.flow.pages.some(({position:p})=>p.x<0||p.y<0||p.x+NW>wrap.clientWidth||p.y+NH>wrap.clientHeight))fitFlow();
+    }
+    $('flowEmpty').hidden = fl.flow.pages.length > 0;
+    sizeCanvas(); renderNodes(); renderEdges(); renderSide(); renderSaved();
+  }
+  function selectFlow(sel) {
+    fl.pinLink=null;
+    fl.selected = sel;
+    fl.confirm = null;
+    renderFlow();
+  }
+  function focusField(key) {
+    const input = $('side').querySelector(`[data-f="${key}"]`);
+    if (input) { input.focus(); input.select?.(); }
+  }
+
+  /* canvas interactions */
+  const inner = $('flowInner');
+  const nodeAt = (e) => document.elementFromPoint(e.clientX, e.clientY)?.closest('#nodeLayer .node');
+  let pan;
+  wrap.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || ![0,1].includes(e.button) || !fl.flow || e.target.closest('.elabel')) return;
+    const node = e.target.closest('.node');
+    if (!node || e.button===1) {
+      pan={x:e.clientX-camera.x,y:e.clientY-camera.y,startX:e.clientX,startY:e.clientY};
+      wrap.classList.add('panning');inner.setPointerCapture(e.pointerId);e.preventDefault();return;
+    }
+    const p = pageById(node.dataset.id);
+    const image=previewFor(p);
+    if(image && e.target.closest('.previewBox') && !e.shiftKey){
+      const r=node.getBoundingClientRect();
+      const x=((e.clientX-r.left)/camera.z-image.x)/image.w;
+      const y=((e.clientY-r.top)/camera.z-image.y)/image.h;
+      if(x>=0&&x<=1&&y>=0&&y<=1) fl.connect={from:p.id,anchor:{x,y}};
+    }
+    if(fl.connect && fl.pinLink){
+      const l=linkById(fl.pinLink);
+      if(l?.from===p.id){
+        delete l.scanned;delete l.inferred;l.anchor=fl.connect.anchor;fl.connect=null;fl.pinLink=null;changed();renderFlow();return;
+      }
+    }
+    if(fl.connect || e.target.closest('.port.out')) fl.connect ??= { from: p.id };
+    else fl.drag = { id: p.id, sx: e.clientX, sy: e.clientY, ox: p.position.x, oy: p.position.y, moved: false, node };
+    inner.setPointerCapture(e.pointerId);
+    e.preventDefault();
+  });
+  inner.addEventListener('pointermove', (e) => {
+    if(!e.isPrimary)return;
+    if(pan){camera.x=e.clientX-pan.x;camera.y=e.clientY-pan.y;sizeCanvas();return;}
+    if (fl.drag) {
+      const d = fl.drag, dx = e.clientX - d.sx, dy = e.clientY - d.sy;
+      if (!d.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+      d.moved = true;
+      d.node.classList.add('dragging');
+      const p = pageById(d.id);
+      p.position = { x: Math.round(d.ox + dx/camera.z), y: Math.round(d.oy + dy/camera.z) };
+      d.node.style.left = `${p.position.x}px`;
+      d.node.style.top = `${p.position.y}px`;
+      renderEdges();
+    } else if (fl.connect) {
+      const a = pageById(fl.connect.from).position, r = inner.getBoundingClientRect();
+      const image=previewFor(pageById(fl.connect.from)),pin=fl.connect.anchor;
+      const mx=(e.clientX-r.left)/camera.z,my=(e.clientY-r.top)/camera.z;
+      const x1=a.x+(pin?image.x+pin.x*image.w:NW),y1=a.y+(pin?image.y+pin.y*image.h:NH/2),dx=Math.max(40,Math.abs(mx-x1)/2);
+      if(!$('wireDraft'))$('leaders').append(svg('path',{class:'wireDraft',id:'wireDraft'}));
+      const bend=mx>x1?dx:-dx;
+      $('wireDraft').setAttribute('d', `M${x1},${y1} C${x1 + bend},${y1} ${mx - bend},${my} ${mx},${my}`);
+      const over = nodeAt(e);
+      for (const n of inner.querySelectorAll('.node.target')) if (n !== over) n.classList.remove('target');
+      if (over && over.dataset.id !== fl.connect.from) over.classList.add('target');
+    }
+  });
+  function endPointer(e) {
+    if(!e.isPrimary)return;
+    if(pan){
+      if(Math.hypot(e.clientX-pan.startX,e.clientY-pan.startY)<4)selectFlow(null);
+      pan=null;wrap.classList.remove('panning');return;
+    }
+    if (fl.drag) {
+      const d = fl.drag;
+      fl.drag = null;
+      d.node.classList.remove('dragging');
+      if (d.moved) { sizeCanvas(); changed(); } else if (e.type === 'pointerup') selectFlow({ type: 'page', id: d.id });
+    } else if (fl.connect) {
+      const from = fl.connect.from, over = e.type === 'pointerup' ? nodeAt(e) : null;
+      const anchor=fl.connect.anchor;
+      fl.connect = null;
+      $('wireDraft')?.remove();
+      for (const n of inner.querySelectorAll('.node.target')) n.classList.remove('target');
+      if (over && over.dataset.id !== from) addLink(from, over.dataset.id,anchor);
+      else if(over)selectFlow({type:'page',id:from});
+    }
+  }
+  inner.addEventListener('pointerup', endPointer);
+  inner.addEventListener('pointercancel', endPointer);
+  $('labelLayer').addEventListener('click', (e) => {
+    const label = e.target.closest('.elabel');
+    if (label) selectFlow({ type: 'link', id: label.dataset.link });
+  });
+
+  function addLink(from, to,anchor) {
+    const link = { id: uniqueId(`${from}-to-${to}`, new Set(fl.flow.links.map((l) => l.id))), from, to, trigger: `open ${pageName(to)}`, status: 'planned' };
+    if(anchor)link.anchor=anchor;
+    fl.flow.links.push(link);
+    changed();
+    selectFlow({ type: 'link', id: link.id });
+    focusField('trigger');
+  }
+  $('addPageBtn').addEventListener('click', () => {
+    if (!fl.flow) return;
+    const wrap = $('canvasWrap');
+    let x = Math.round((wrap.clientWidth/2-camera.x)/camera.z-NW/2);
+    let y = Math.round((wrap.clientHeight/2-camera.y)/camera.z-NH/2);
+    for (let i = 0; i < 30 && overlaps(x, y); i++) { x += 28; y += 28; }
+    const id = uniqueId('new-page', new Set(fl.flow.pages.map((p) => p.id)));
+    fl.flow.pages.push({ id, name: 'New page', status: 'planned', position: { x, y } });
+    fl.autoIds.add(id);
+    changed();
+    selectFlow({ type: 'page', id });
+    focusField('name');
+  });
+
+  $('scanBtn').addEventListener('click', async () => {
+    const btn = $('scanBtn');
+    if (btn.disabled) return;
+    const controller=new AbortController();
+    const progress=text=>$('scanStatus').textContent=text;
+    progress('Finding routes…');
+    $('scanStatus').title='';
+    $('cancelScan').hidden=false;
+    $('cancelScan').onclick=()=>controller.abort();
+    btn.disabled = true;
+    try {
+      if (!(await saveFlow())) throw new Error(`Fix the flow first: ${fl.error}`);
+      const { flow, found, added } = await api('POST', '/api/flow/scan');
+      fl.lastSaved = JSON.stringify(flow);
+      if (!fl.dirty && !savePromise) { setFlow(flow); renderFlow(); }
+      const {origins}=await agentPost('origins');
+      const local=origins.filter(o=>['localhost','127.0.0.1','[::1]'].includes(new URL(o).hostname));
+      const origin=local.find(o=>$('webAddress').value.split('/').slice(0,3).join('/')===o)||local[0];
+      if(!origin){progress(found.length+' routes · Add a local Live App origin for previews');return;}
+      const post=async(name,body={})=>{
+        if(name==='scan-map' && !await saveFlow())throw new Error('Save the flow before scanning.');
+        const result=await agentPost(name,body);
+        if(result.flow && !fl.dirty && !savePromise){setFlow(result.flow);renderFlow();}
+        return result;
+      };
+      const {count,total,wired,inferred,missed}=await window.scanFlow({
+        origin,post,signal:controller.signal,progress,
+        save:async body=>{
+          if(!await storePreview(body))throw new Error('Page no longer available');
+        },
+      });
+      if(fl.view==='flow')fitFlow();
+      progress(count+'/'+total+' previews · '+wired+' mapped links'+(inferred?' · '+inferred+' from code':'')+(missed.length?' · '+missed.length+' skipped':''));
+      $('scanStatus').title=missed.length?'Skipped '+missed.join(', '):'Select a page to see shared navigation';
+    } catch (e) {
+      progress(controller.signal.aborted?'Scan cancelled':'Scan incomplete');
+      if(!controller.signal.aborted)toast(e.message,true);
+    } finally {
+      $('cancelScan').hidden=true;
+      btn.disabled = false;
+    }
+  });
+
+  /* recording and export */
+  function setRecording(on) {
+    state.recording = on;
+    $('liveRecord').classList.toggle('on',on);
+    $('liveRecord').setAttribute('aria-checked',String(on));
+    const sw = $('recSwitch');
+    sw.classList.toggle('on', on);
+    sw.setAttribute('aria-checked', String(on));
+  }
+  $('recSwitch').addEventListener('click', act(async () => {
+    const { recording } = await api('PUT', '/api/flow/recording', { recording: !state.recording });
+    setRecording(recording);
+    toast(recording ? 'Recording: pages you open in your app add their links.' : 'Recording is off.');
+  }));
+  let exportFormat = 'mermaid';
+  async function showExport(format) {
+    exportFormat = format;
+    for (const b of document.querySelectorAll('#exportFormats .filter')) b.classList.toggle('on', b.dataset.format === format);
+    if (!(await saveFlow())) throw new Error(`Fix the flow first: ${fl.error}`);
+    const { text } = await api('GET', `/api/flow/export?format=${format}`);
+    $('exportText').textContent = text;
+    $('exportModal').hidden = false;
+  }
+  const closeExport = () => { $('exportModal').hidden = true; $('exportBtn').focus(); };
+  $('exportBtn').addEventListener('click', act(() => showExport(exportFormat)));
+  $('exportDownload').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([$('exportText').textContent],{type:'text/plain'}));
+    a.download=exportFormat==='markdown'?'flow.md':'flow.mmd';
+    a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  };
+  for (const b of document.querySelectorAll('#exportFormats .filter')) b.addEventListener('click', act(() => showExport(b.dataset.format)));
+  $('exportClose').addEventListener('click', closeExport);
+  $('exportModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeExport(); });
+  $('exportModal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeExport(); });
+  $('exportCopy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('exportText').textContent); toast('Copied'); } catch { toast('Select the text and copy it.', true); }
+  });
+
+  /* devices and pairing */
+  const dv = { devices: [], code: null, timer: null, confirm: null };
+  function setDevices(devices, announce) {
+    const known = new Set(dv.devices.map((d) => d.id));
+    const added = devices.filter((d) => !known.has(d.id));
+    dv.devices = devices;
+    $('devicesCount').textContent = devices.length;
+    if (announce && added.length) {
+      // The code works once, so it is used up now.
+      if (dv.code) { dv.code = null; renderPairCode(); }
+      toast(`Paired ${added.map((d) => d.name).join(', ')}.`);
+    }
+    renderDevices();
+  }
+  function renderDevices() {
+    const list = $('devList');
+    if (!dv.devices.length) { list.replaceChildren(el('div', { class: 'dev-empty' }, 'No paired devices yet.')); return; }
+    list.replaceChildren(...dv.devices.map((d) => {
+      const sure = dv.confirm === d.id;
+      return el('div', { class: 'dev' },
+        el('div', { class: 'grow' },
+          el('div', { class: 'name' }, d.name),
+          el('div', { class: 'meta' }, [d.platform, `paired ${ago(d.createdAt)}`, d.lastSeenAt ? `last seen ${ago(d.lastSeenAt)}` : 'not used yet'].filter(Boolean).join(' · '))),
+        el('span', { class: 'mono', style: 'color:var(--dim)' }, d.id),
+        el('button', {
+          type: 'button', class: 'btn sm danger', title: 'Take its access away. It has to pair again to send notes.',
+          onclick: act(async () => {
+            if (!sure) {
+              dv.confirm = d.id; renderDevices();
+              setTimeout(() => { if (dv.confirm === d.id) { dv.confirm = null; renderDevices(); } }, 4000);
+              return;
+            }
+            dv.confirm = null;
+            await api('DELETE', `/api/devices/${d.id}`);
+            toast(`Removed ${d.name}. It has to pair again to send notes.`);
+          }),
+        }, sure ? 'Sure? Remove' : 'Remove'));
+    }));
+  }
+  function renderPairCode() {
+    clearInterval(dv.timer);
+    const area = $('pairCodeArea');
+    if (!dv.code) {
+      area.replaceChildren(el('button', { class: 'btn primary', type: 'button', id: 'pairBtn', onclick: act(newPairCode) }, 'Get a pairing code'));
+      return;
+    }
+    const { code, expiresAt } = dv.code;
+    const codeEl = el('div', { class: 'pair-code', 'aria-label': `Pairing code ${code.split('').join(' ')}` }, `${code.slice(0, 3)} ${code.slice(3)}`);
+    const left = el('span');
+    const again = el('button', { class: 'btn sm', type: 'button', onclick: act(newPairCode) }, 'New code');
+    const tick = () => {
+      const s = Math.round((Date.parse(expiresAt) - Date.now()) / 1000);
+      if (s <= 0) { clearInterval(dv.timer); codeEl.classList.add('expired'); left.textContent = 'Expired. Get a new code.'; return; }
+      left.textContent = `Works once, for ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} more.`;
+    };
+    area.replaceChildren(codeEl, el('div', { class: 'pair-meta', style: 'display:flex;align-items:center;gap:10px;margin-bottom:4px' }, left, again));
+    tick();
+    dv.timer = setInterval(tick, 1000);
+  }
+  async function newPairCode() {
+    const { code, expiresAt, lan } = await api('POST', '/api/pair/code');
+    dv.code = { code, expiresAt };
+    renderPairCode();
+    renderAddresses(lan || []);
+  }
+  function renderAddresses(lan) {
+    const port = location.port || '80';
+    const rows = [
+      ['Desktop app or iOS simulator', `127.0.0.1:${port}`],
+      ['Android emulator', `10.0.2.2:${port}`],
+      ['Android phone over USB', `127.0.0.1:${port}`, 'after tapnote android'],
+    ];
+    const cells = rows.flatMap(([who, addr, note]) => [el('span', {}, who), el('span', {}, el('code', {}, addr), note ? el('span', { class: 'dim' }, `  ${note}`) : null)]);
+    cells.push(el('span', {}, 'Phone on this Wi-Fi'), lan.length
+      ? el('span', {}, lan.map((u, i) => [i ? el('span', { class: 'dim' }, ' or ') : null, el('code', {}, u.replace('http://', ''))]))
+      : el('span', { class: 'dim' }, 'restart tapnote with tapnote start --lan'));
+    $('pairAddr').replaceChildren(...cells);
+  }
+  async function openDevices() {
+    const { devices } = await api('GET', '/api/devices');
+    setDevices(devices, false);
+    if (!$('pairAddr').childElementCount) renderAddresses([]);
+    renderPairCode();
+    $('devicesModal').hidden = false;
+    $('devicesClose').focus();
+  }
+  const closeDevices = () => { $('devicesModal').hidden = true; clearInterval(dv.timer); $('devicesBtn').focus(); };
+  $('devicesBtn').addEventListener('click', act(openDevices));
+  $('devicesClose').addEventListener('click', closeDevices);
+  $('devicesModal').addEventListener('click', (e) => { if (e.target === e.currentTarget) closeDevices(); });
+  $('devicesModal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDevices(); });
+
+  /* views */
+  const studio = window.createLiveStudio({
+    launch:hash.get('live')==='1',
+    api, act, toast, preview:body=>storePreview(body).catch(()=>toast('Could not save page preview.',true)),
+    async frame(serial) {
+      const res = await fetch('/api/studio/frame',{method:'POST',headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify({serial})});
+      if (!res.ok) throw new Error((await res.json()).error?.message || 'Preview unavailable');
+      return createImageBitmap(await res.blob());
+    },
+    async annotate(canvas, region) {
+      if (dialog.open) return;
+      bitmap = await createImageBitmap(canvas);
+      crop.width = bitmap.width; crop.height = bitmap.height;
+      cropTarget = {platform:'android'};
+      selection = region;
+      dialog.showModal();
+      drawCrop();
+    }
+  });
+  $('liveRecord').onclick = () => $('recSwitch').click();
+  function setView(view) {
+    fl.view = view;
+    localStorage.setItem('tapnote-view', view);
+    $('inboxView').hidden = view !== 'inbox';
+    $('flowView').hidden = view !== 'flow';
+    $('liveView').hidden = view !== 'live';
+    const inbox = document.querySelector('.inbox');
+    const container = view === 'live' ? $('liveQueue') : $('inboxView');
+    if (inbox.parentNode !== container) container.prepend(inbox);
+    $('queueHeading').textContent = view === 'live' ? 'Note queue' : 'Inbox';
+    studio.setActive(view === 'live');
+    for (const t of document.querySelectorAll('.tab')) {
+      const on = t.dataset.view === view;
+      t.classList.toggle('on', on);
+      t.setAttribute('aria-selected', String(on));
+    }
+    if (view === 'flow') renderFlow();
+  }
+  for (const t of document.querySelectorAll('.tab')) t.addEventListener('click', () => setView(t.dataset.view));
+  function noteChangedForFlow() {
+    if (fl.view !== 'flow' || !fl.flow || fl.drag) return;
+    renderNodes();
+    if (fl.selected?.type === 'page') renderSide();
+  }
+
+  /* ------------------------------------------------------------ connect */
+  function showConnect() {
+    studio.setActive(false);
+    studio.closeWeb();
+    localStorage.removeItem(KEY);
+    token = null;
+    events?.close();
+    $('app').hidden = true; $('topRight').hidden = true; $('tabs').hidden = true; $('connect').hidden = false;
+    fetch('/api/health').then((r) => r.json()).then((h) => {
+      $('ver').textContent = h.version || '';
+      $('connectHealth').textContent = 'The tapnote daemon is running.';
+    }).catch(() => {});
+  }
+
+  async function refresh() {
+    const [{ notes }, status, { flow }, { devices }] = await Promise.all([api('GET', '/api/notes'), api('GET', '/api/queue'), api('GET', '/api/flow'), api('GET', '/api/devices')]);
+    setDevices(devices, false);
+    state.notes = new Map(notes.map((n) => [n.id, n]));
+    if (!fl.dirty && !savePromise) setFlow(flow);
+    state.paused = status.paused;
+    setRecording(status.recording !== false);
+    $('ver').textContent = status.version || '';
+    $('project').textContent = status.project || '';
+    render();
+    if (fl.view === 'flow') renderFlow();
+    const running = notes.find((n) => n.status === 'running');
+    loadOutput(state.selected ?? running?.id);
+  }
+
+  function listen() {
+    events = new EventSource(`/api/events?token=${encodeURIComponent(token)}`);
+    events.addEventListener('hello', () => refresh().catch((e) => toast(e.message, true)));
+    events.addEventListener('note', (e) => {
+      const { note } = JSON.parse(e.data);
+      const before = state.notes.get(note.id);
+      if (note.status === 'queued' && before && before.status !== 'queued') state.outputs.delete(note.id);
+      state.notes.set(note.id, note);
+      if (note.status === 'needs_answer' && before?.status !== 'needs_answer') toast(`Note #${note.id} needs your answer.`);
+      render();
+      noteChangedForFlow();
+    });
+    events.addEventListener('removed', (e) => {
+      const { id } = JSON.parse(e.data);
+      state.notes.delete(id); state.outputs.delete(id); state.drafts.delete(id);
+      if (state.selected === id) state.selected = null;
+      render();
+      noteChangedForFlow();
+    });
+    events.addEventListener('flow', (e) => onFlowEvent(JSON.parse(e.data).flow));
+    events.addEventListener('preview', (e) => {
+      const p=fl.flow && pageById(JSON.parse(e.data).id);
+      if(!p)return;
+      previews.delete(previewKey(p));
+      if(fl.view==='flow'&&!fl.drag&&!fl.connect)renderFlow();
+    });
+    events.addEventListener('devices', (e) => setDevices(JSON.parse(e.data).devices, true));
+    events.addEventListener('paused', (e) => { state.paused = JSON.parse(e.data).paused; renderTop(); });
+    events.addEventListener('recording', (e) => setRecording(JSON.parse(e.data).recording));
+    events.addEventListener('recorded', (e) => {
+      const { link, change } = JSON.parse(e.data);
+      if (change !== 'anchored' && fl.view !== 'inbox') toast(`${change === 'added' ? 'Recorded a new link' : 'Link built'}: ${pageName(link.from)} → ${pageName(link.to)}`);
+    });
+    events.addEventListener('output', (e) => {
+      const { id, chunk } = JSON.parse(e.data);
+      state.outputs.set(id, ((state.outputs.get(id) || '') + chunk).slice(-64000));
+      state.lastOutput = id;
+      renderTerm();
+    });
+    events.onerror = () => {
+      renderTop();
+      // A wrong token closes the stream for good; check it so we can show the connect screen.
+      if (events.readyState === 2) api('GET', '/api/queue').then(() => setTimeout(listen, 2000)).catch(() => {});
+    };
+    events.onopen = renderTop;
+  }
+
+  let agentState, agentRequest = 0;
+  const agentPost = (path, body={})=>api('POST','/api/studio/'+path,body);
+  function notice(message) {
+    $('agentNotice').hidden=!message;
+    $('agentNotice').textContent=message;
+  }
+  const agentNames={claude:'Claude Code',codex:'Codex'};
+  function renderMcp(a){
+    const connections=a?.connections || [];
+    const auto=a?.codexAuto;
+    $('codexReconnect').checked=!!a?.codexReconnect;
+    $('codexReconnect').disabled=!a || savingReconnect || auto==='stopping';
+    $('reconnectInfo').textContent=a?.codexReconnect?'Auto-start on · Stop Codex Auto also turns this off.':'Auto-start off';
+    const busy=[...state.notes.values()].some(n=>n.status==='running');
+    const external=a?.connections.some(s=>!s.automatic && s.state==='listening') || (!a?.worker && a?.background.length);
+    const button=$('codexAuto');
+    button.disabled=!a || auto==='stopping' || (!auto && (busy || !!external));
+    button.textContent=auto==='connecting'?'Cancel connection':auto==='stopping'?'Stopping…':auto?'Stop Codex Auto':a?.worker?'Switch to Codex Auto':'Connect & auto-run';
+    button.className=auto?'btn danger':'btn primary';
+    $('autoInfo').textContent=!a?'Checking connection…':auto==='connecting'?'Connecting to the local Codex app server…':
+      auto==='stopping'?'Disconnecting Codex…':auto?state.paused?'Codex Auto connected. Resume the queue to process notes.':
+      auto==='working'?'Codex Auto is editing this project. Follow progress in the Inbox.':'Codex Auto is waiting for notes. You can close the dashboard and leave tapnote running.':
+      a.autoError?'Codex Auto stopped. '+a.autoError:busy?'Wait for the current note to finish before switching.':
+      external?'Stop the external queue listener first.':'Codex Auto takes queued and future notes in this project using your Codex account. No chat prompt or project restart required.';
+    const label=s=>s.state==='working'?'Working on #'+s.note:s.state==='listening'?(state.paused?'Paused':'Listening'):'Connected · idle';
+    const detail=s=>{
+      const peers=connections.filter(c=>c.name===s.name);
+      const suffix=peers.length>1?' ('+(peers.indexOf(s)+1)+' of '+peers.length+')':'';
+      return s.name+suffix+' · '+label(s)+' · last signal '+s.age+'s ago';
+    };
+    const rank={working:0,listening:1,idle:2};
+    const ordered=[...connections].sort((x,y)=>rank[x.state]-rank[y.state]);
+    const names=[...new Set(ordered.map(s=>agentNames[s.provider]||s.name))];
+    const badge=$('mcpBadge');
+    badge.textContent='MCP · '+(!a?'Unavailable':!names.length?'Offline':names[0]+(names.length>1?' +'+(names.length-1):'')+' · '+label(ordered[0]));
+    badge.dataset.state=ordered[0]?.state || '';
+    $('agentsBtn').title=[$('statusText').textContent,...ordered.map(detail),!names.length && badge.textContent].filter(Boolean).join('\n');
+    $('mcpInfo').textContent=!a?'Connection status unavailable':connections.length?connections.length+' connected session'+(connections.length===1?'':'s'):'No active MCP session';
+    for(const [key,name] of Object.entries(agentNames)){
+      const list=ordered.filter(s=>s.provider===key);
+      const active=list[0],registered=a?.registered?.[key];
+      const tag=$(key+'State'),btn=$(key==='claude'?'connectClaude':'connectCodex');
+      tag.dataset.state=active?.state || (registered?'registered':'');
+      tag.textContent=active?label(active):!a?'Unavailable':registered?'Registered · offline':registered===null?'Check config':'Not registered';
+      if(key==='codex' && auto==='connecting')tag.textContent='Connecting…';
+      $(key+'Detail').textContent=list.length?list.map(detail).join('\n'):!a?'':key==='codex'?registered?'Desktop chat registered · Auto available separately':'Use Codex Auto or register a desktop chat below.':registered?'Reopen this project in '+name+' and approve tapnote if prompted.':'.mcp.json';
+      btn.hidden=!!active || !!registered;
+      btn.disabled=!a || registered===null;
+    }
+    $('otherMcp').replaceChildren(...ordered.filter(s=>s.provider==='other').map(s=>el('div',{class:'mcpRow'},detail(s))));
+    $('mcpGuide').textContent=!a?'Check the local daemon and refresh.':a.mcpNote && !ordered.some(s=>s.note===a.mcpNote)?'Session lost during note #'+a.mcpNote+'. Review its changes before requeueing.':
+      ordered.some(s=>s.state!=='idle')?state.paused?'Resume the queue to allow new claims.':'Only one agent can work on a note at a time.':
+      auto?'Codex Auto manages the queue directly.':connections.length?'For a manual chat, paste the agent prompt into the session you want to use.':
+      'Manual chat connections require project registration and approval in your agent.';
+  }
+  function renderAgentStatus(){
+    const a=agentState, notes=[...state.notes.values()];
+    const running=notes.find(n=>n.status==='running')?.worker;
+    const offline=!a || (events && events.readyState!==1);
+    const background=a?.background?.[0] || a?.worker;
+    const listening=background || a?.connections?.some(s=>s.state==='listening');
+    const connected=a?.sessions.length;
+    const idle=!listening && !running;
+    $('dot').className='dot'+(offline?' off':state.paused || idle?' paused':'');
+    $('statusText').textContent=offline?'Agents · Reconnecting…':running?'Agents · '+running+' working':
+      state.paused?'Agents · Paused':background?'Agents · '+(agentNames[background]||background)+' listening':listening?'Agents · Listening':'Agents · Idle';
+    renderMcp(offline?undefined:a);
+    $('queueHelp').hidden=offline || !a || !notes.some(n=>n.status==='queued') || (!idle && !state.paused);
+    $('queueHelp').textContent=state.paused?'Queue paused. Resume to allow new work.':
+      connected?'MCP connected but idle. Ask your agent to take the queue or start a worker.':'No agent is listening. Start a worker or connect MCP →';
+    if(offline){
+      $('workerInfo').textContent='Worker status unavailable';
+      $('workerStart').disabled=$('workerStop').disabled=true;
+      return;
+    }
+    $('agentRoot').textContent=a.root;
+    $('workerInfo').textContent=a.codexAuto?'Codex Auto manages the queue below. Stop it before starting a background worker.':running && !a.mcpNote?'Working · '+running:background?(state.paused?'Paused · ':'Listening · ')+(agentNames[background]||background):listening?'MCP is waiting for notes. Stop its queue loop before starting a worker.':a.message;
+    $('workerStop').disabled=false;
+    $('workerStart').hidden=!!a.worker;
+    $('workerStop').hidden=!a.worker;
+    $('workerStart').disabled=!!(running || listening || a.codexAuto);
+    $('workerName').disabled=$('workerQuiet').disabled=$('workerMode').disabled=!!a.worker;
+  }
+  function commandPreview(){
+    const worker=agentState.workers.find(w=>w.name===$('workerName').value);
+    $('workerCommand').textContent=worker?[worker.command,...worker.args].join(' '):'';
+  }
+  $('workerName').onchange=commandPreview;
+  async function syncAgents(path='agents',body={}){
+    const id=++agentRequest;
+    const result=await agentPost(path,body);
+    if(id!==agentRequest)return;
+    agentState=result;
+    const select=$('workerName');
+    if(!select.options.length){
+      select.replaceChildren(...result.workers.map(w=>new Option(({claude:'Claude Code',codex:'Codex'})[w.name] || w.name,w.name)));
+      if(result.workers.some(w=>w.name===result.preferred))select.value=result.preferred;
+    }
+    if(result.worker)select.value=result.worker;
+    commandPreview();
+    renderAgentStatus();
+  }
+  function agentAction(fn){
+    return async e=>{
+      const button=e.currentTarget;
+      notice('');
+      button.disabled=true;
+      try{await fn()}catch(error){notice(error.message)}
+      finally{button.disabled=false;renderAgentStatus()}
+    };
+  }
+  $('agentsBtn').onclick=act(async()=>{
+    notice('');
+    $('agents').showModal();
+    try {await syncAgents()}catch(error){notice(error.message)}
+  });
+  $('closeAgents').onclick=()=>$('agents').close();
+  $('refreshMcp').onclick=agentAction(()=>syncAgents());
+  let savingReconnect=false;
+  $('codexReconnect').onchange=agentAction(async()=>{
+    const enabled=$('codexReconnect').checked;
+    if(enabled && !confirm('Reconnect Codex Auto whenever Tapnote starts?\n\n'+agentState.root+'\n\nCodex can edit this project for queued and future notes using your account, even with the dashboard closed.'))return;
+    savingReconnect=true;
+    try{await syncAgents('codex-reconnect',{enabled})}finally{savingReconnect=false}
+  });
+  $('codexAuto').onclick=agentAction(async()=>{
+    if(agentState.codexAuto){
+      if(agentState.codexAuto==='working' && !confirm('Stop Codex Auto? Existing edits remain. The current note will need review.'))return;
+      await syncAgents('stop');
+      return;
+    }
+    const replace=!!agentState.worker;
+    const prefix=replace?'Stop the '+agentState.worker+' worker and switch to Codex Auto?':'Connect Codex Auto?';
+    if(!confirm(prefix+'\n\n'+agentState.root+'\n\nCodex can edit this workspace using your account for queued and future notes. Notes awaiting an answer stay on hold.'+(agentState.codexReconnect?' Codex will reconnect on restart.':'')))return;
+    await syncAgents('codex-auto',{replace});
+  });
+  $('queueHelp').onclick=()=>$(state.paused?'pauseBtn':'agentsBtn').click();
+  $('workerStart').onclick=agentAction(async()=>{
+    if(state.paused)throw new Error('Resume the queue before starting work.');
+    await syncAgents('start',{worker:$('workerName').value,once:$('workerMode').value==='once',quiet:$('workerQuiet').checked});
+  });
+  $('workerStop').onclick=agentAction(async()=>{
+    if([...state.notes.values()].some(n=>n.status==='running') && !confirm('Stop this worker? Unfinished work will be requeued. Changes already made will remain.'))return;
+    await syncAgents('stop');
+  });
+  for(const [button,client,file] of [['connectClaude','claude','.mcp.json'],['connectCodex','codex','.codex/config.toml']]){
+    $(button).onclick=agentAction(async()=>{
+      if(!confirm('Add the tapnote MCP server to '+file+' in this project? The agent will be able to read and work on its notes.'))return;
+      await agentPost('mcp',{client});
+      await syncAgents();
+      notice('Saved '+file+'. Watch the '+agentNames[client]+' indicator for the connection.');
+    });
+  }
+  $('copyMcp').onclick=agentAction(async()=>{
+    await navigator.clipboard.writeText(JSON.stringify({mcpServers:{tapnote:agentState.mcp}},null,2));
+    notice('MCP configuration copied.');
+  });
+  $('copyTask').onclick=agentAction(async()=>{
+    await navigator.clipboard.writeText('Work through the tapnote queue using next_note, ask_question and complete_note. Keep listening until I ask you to stop.');
+    notice('Prompt copied. Paste it in your connected agent.');
+  });
+  $('agentDevices').onclick=()=>{$('agents').close();$('devicesBtn').click()};
+  $('openAgain').onclick=()=>window.open(location.origin,'_blank','noopener');
+  $('previewScan').onclick=agentAction(async()=>{
+    const {found,added}=await api('POST','/api/flow/scan?dryRun=1');
+    $('routeReport').hidden=false;
+    $('routeReport').textContent=[found.length+' routes · '+added.length+' new. Use Scan routes in Flow to apply.',...found.map(f=>f.route+'  '+f.source)].join('\n');
+  });
+  $('usbFind').onclick=agentAction(async()=>{
+    const result=await agentPost('android');
+    const options=result.devices.filter(d=>d.state==='device').map(d=>new Option(d.name+' · '+d.serial,d.serial));
+    $('usbDevice').replaceChildren(...options);
+    $('usbConnect').disabled=!options.length;
+    if(!options.length)notice('Connect an Android device and allow USB debugging first.');
+  });
+  $('usbConnect').onclick=agentAction(async()=>{
+    const {port}=await agentPost('reverse',{serial:$('usbDevice').value});
+    notice('USB link ready on 127.0.0.1:'+port+'. Use Devices for a pairing code.');
+  });
+  if (!token) {
+    showConnect();
+  } else {
+    $('connect').hidden = true; $('app').hidden = false; $('topRight').hidden = false; $('tabs').hidden = false;
+    setView(hash.get('live')==='1' ? 'live' : fl.view);
+    const pollAgents=()=>{if(token && !document.hidden)syncAgents().catch(()=>{agentState=undefined;renderAgentStatus()})};
+    document.addEventListener('visibilitychange',pollAgents);
+    pollAgents();
+    setInterval(pollAgents,3000);
+    refresh().then(listen).catch((e) => { if (token) toast(e.message, true); });
+    setInterval(() => { if (!$('app').hidden) renderList(); }, 60000); // keep "x min ago" fresh
+  }
+})();
+</script>
+</body>
+</html>

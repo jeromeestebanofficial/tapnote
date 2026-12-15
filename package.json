@@ -1,0 +1,30 @@
+{
+  "name": "tapnote-monorepo",
+  "private": true,
+  "description": "Point at any element in your running app, say what should happen, and your AI coding agent builds it.",
+  "license": "MIT",
+  "packageManager": "pnpm@11.1.1",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "pack:check": "node scripts/pack-check.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11"
+  },
+  "homepage": "https://github.com/jeromeestebanofficial/tapnote#readme",
+  "bugs": {
+    "url": "https://github.com/jeromeestebanofficial/tapnote/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jeromeestebanofficial/tapnote.git"
+  }
+}

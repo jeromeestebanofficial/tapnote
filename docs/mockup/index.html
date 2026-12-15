@@ -1,0 +1,1104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>tapnote — interactive mockup</title>
+<style>
+:root{
+  --bg:#0d0e11; --panel:#15171c; --panel2:#1b1e25; --panel3:#232733; --line:#2a2f3a; --line2:#373d4b;
+  --text:#e9ebef; --muted:#8e95a3; --dim:#626a79;
+  --accent:#ffd24a; --accent-ink:#1d1700; --accent-soft:rgba(255,210,74,.12);
+  --blue:#5aa9ff; --green:#3dd68c; --red:#ff6b6b; --violet:#b69cff;
+  --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
+  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.45 var(--sans);overflow:hidden;-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;cursor:pointer}
+input,textarea,select{font:inherit;color:inherit}
+.mono{font-family:var(--mono);font-size:12px}
+
+/* ---------- top bar ---------- */
+.top{height:56px;display:flex;align-items:center;gap:20px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.02em}
+.logo-mark{width:24px;height:24px;border-radius:6px;background:var(--accent);position:relative;box-shadow:0 2px 0 #c9a32f}
+.logo-mark:after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;background:#c9a32f;border-top-left-radius:4px}
+.ver{font:600 11px var(--mono);color:var(--muted);border:1px solid var(--line2);padding:2px 7px;border-radius:99px}
+.tabs{display:flex;gap:4px;margin-left:12px}
+.tab{background:none;border:0;padding:8px 14px;border-radius:8px;color:var(--muted);font-weight:600;display:flex;align-items:center;gap:8px}
+.tab:hover{color:var(--text);background:var(--panel2)}
+.tab.on{color:var(--text);background:var(--panel3)}
+.badge{min-width:20px;height:20px;padding:0 6px;border-radius:99px;background:var(--line2);color:var(--text);font-size:11px;display:inline-grid;place-items:center}
+.badge.warn{background:var(--violet);color:#160b33}
+.top-right{margin-left:auto;display:flex;align-items:center;gap:12px}
+.status{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(61,214,140,.15)}
+.sel{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;padding:6px 10px;outline:none}
+
+main{height:calc(100vh - 56px);position:relative}
+.view{display:none;height:100%}
+.view.on{display:flex}
+
+/* ---------- shared ui ---------- */
+.btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);font-weight:600;font-size:13px;white-space:nowrap}
+.btn:hover{border-color:#4a5162}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn.ghost{background:none;border-color:transparent;color:var(--muted)}
+.btn.ghost:hover{color:var(--text)}
+.btn.danger{color:var(--red)}
+.btn.sm{height:30px;padding:0 10px;font-size:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;height:24px;padding:0 9px;border-radius:99px;background:var(--panel3);color:var(--muted);font-size:12px;white-space:nowrap}
+.pill{font:700 10.5px var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:3px 8px;border-radius:99px}
+.pill.queued{background:#2b303c;color:#c4c9d3}
+.pill.running{background:rgba(90,169,255,.15);color:var(--blue)}
+.pill.needs{background:rgba(182,156,255,.16);color:var(--violet)}
+.pill.done{background:rgba(61,214,140,.14);color:var(--green)}
+.switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer;color:var(--muted);font-size:13px;user-select:none}
+.switch i{width:34px;height:20px;border-radius:99px;background:var(--line2);position:relative;transition:.15s}
+.switch i:after{content:"";position:absolute;left:3px;top:3px;width:14px;height:14px;border-radius:50%;background:#fff;transition:.15s}
+.switch.on i{background:var(--accent)}
+.switch.on i:after{left:17px;background:var(--accent-ink)}
+.switch.on{color:var(--text)}
+.rec{width:8px;height:8px;border-radius:50%;background:var(--red);animation:pulse 1.4s infinite}
+.switch:not(.on) .rec{animation:none;background:var(--dim)}
+@keyframes pulse{50%{opacity:.35}}
+.label{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--dim);margin:0 0 8px}
+.kbd{font:600 11px var(--mono);border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;padding:1px 5px;color:var(--muted)}
+
+/* ---------- LIVE view ---------- */
+#v-live{gap:22px;padding:20px 22px;overflow:auto}
+.live-main{flex:1;min-width:640px;display:flex;flex-direction:column;gap:12px}
+.live-bar{display:flex;align-items:center;gap:14px;color:var(--muted);font-size:13px}
+.live-bar b{color:var(--text)}
+.browser{flex:1;min-height:520px;border:1px solid var(--line2);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;background:#fff;box-shadow:0 20px 60px rgba(0,0,0,.35)}
+.chrome{height:44px;background:#1f2229;display:flex;align-items:center;gap:12px;padding:0 14px;flex:none}
+.lights{display:flex;gap:7px}.lights i{width:11px;height:11px;border-radius:50%;background:#3a3f4b}
+.url{flex:1;max-width:460px;height:28px;border-radius:7px;background:#14161b;color:var(--muted);display:flex;align-items:center;padding:0 12px;font:12px var(--mono)}
+.tn-live{margin-left:auto;display:flex;align-items:center;gap:7px;font:600 12px var(--sans);color:var(--accent)}
+.tn-live .logo-mark{width:14px;height:14px;border-radius:4px;box-shadow:none}
+.tn-live .logo-mark:after{width:5px;height:5px;border-top-left-radius:2px}
+#webApp{flex:1;overflow:auto;position:relative}
+.phone-col{width:310px;flex:none;display:flex;flex-direction:column;gap:12px;align-items:center}
+.phone{width:296px;height:606px;border-radius:44px;background:#050506;padding:11px;box-shadow:0 0 0 1px #2c303a,0 20px 60px rgba(0,0,0,.45);position:relative}
+.phone-screen{width:100%;height:100%;border-radius:34px;overflow:hidden;position:relative;background:#f5f6f8}
+.notch{position:absolute;top:9px;left:50%;transform:translateX(-50%);width:90px;height:26px;border-radius:99px;background:#050506;z-index:5}
+#phoneApp{height:100%;overflow:auto}
+.phone.shake{animation:shake .45s}
+@keyframes shake{20%{transform:translateX(-7px) rotate(-1.5deg)}40%{transform:translateX(7px) rotate(1.5deg)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
+.bubble{position:absolute;right:14px;bottom:70px;width:48px;height:48px;border-radius:50%;background:var(--accent);border:0;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3);z-index:6;transition:.15s}
+.bubble .logo-mark{width:18px;height:18px;background:#1d1700;box-shadow:none}
+.bubble .logo-mark:after{background:var(--accent);width:7px;height:7px}
+.bubble.on{transform:scale(1.08);box-shadow:0 0 0 6px rgba(255,210,74,.35)}
+.pick-banner{position:absolute;top:44px;left:12px;right:12px;z-index:6;background:#17181a;color:#fff;border-radius:10px;padding:9px 12px;font-size:12px;display:none;align-items:center;gap:8px}
+.pick-banner.on{display:flex}
+.pick-banner .rec{background:var(--accent)}
+.phone-screen.picking .app [data-tn]{outline:1.5px dashed rgba(214,160,0,.9);outline-offset:1px}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--panel);color:var(--text);border-radius:20px 20px 0 0;padding:14px 14px 18px;z-index:8;transform:translateY(105%);transition:transform .22s ease;box-shadow:0 -10px 30px rgba(0,0,0,.35)}
+.sheet.on{transform:none}
+.sheet .grab{width:38px;height:4px;border-radius:99px;background:var(--line2);margin:0 auto 10px}
+.sheet textarea{width:100%;height:70px;resize:none;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:9px;outline:none;margin:8px 0}
+.sheet .row{display:flex;gap:8px}
+.sheet .row .btn{flex:1;height:44px}
+.gestures{width:100%;display:grid;gap:8px}
+.gesture{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font-size:12.5px;color:var(--muted);text-align:left}
+.gesture b{color:var(--text);font-weight:600;display:block;font-size:13px}
+.gesture:hover{border-color:var(--line2)}
+.g-ico{width:30px;height:30px;border-radius:8px;background:var(--panel3);display:grid;place-items:center;color:var(--accent);flex:none;font-weight:700}
+
+/* demo app (the user's app, light) */
+.app{background:#f5f6f8;color:#17181a;min-height:100%;font-family:var(--sans)}
+.app button{color:#17181a}
+.a-head{display:flex;align-items:center;gap:12px;padding:14px 20px;background:#fff;border-bottom:1px solid #e6e8ec;min-height:64px}
+.a-head b{font-size:18px}
+.a-head span{color:#6b7280;margin-left:auto;font-size:13px}
+.a-back{width:40px;height:40px;border-radius:10px;border:1px solid #e1e4e8;background:#fff;font-size:20px;line-height:1}
+.a-gear{width:40px;height:40px;border-radius:10px;border:1px solid #e1e4e8;background:#fff}
+.a-tables{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:20px}
+.a-table{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:22px 16px;text-align:left;font-weight:700;font-size:20px}
+.a-table small{display:block;font-weight:500;font-size:12px;color:#6b7280;margin-top:4px}
+.a-table.busy{border-color:#0e7a4e;box-shadow:inset 0 0 0 1px #0e7a4e}
+.a-order{display:grid;grid-template-columns:1fr 250px;gap:16px;padding:20px}
+.a-menu{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;align-content:start}
+.a-item{background:#fff;border:1px solid #e3e6ea;border-radius:12px;padding:12px;text-align:left}
+.a-item .ph{height:52px;border-radius:8px;background:linear-gradient(135deg,#eef0f3,#e0e3e8);margin-bottom:9px}
+.a-item b{display:block;font-size:13px}.a-item small{color:#6b7280}
+.a-ticket{background:#fff;border:1px solid #e3e6ea;border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px;align-self:start}
+.a-ticket h4{margin:0 0 4px;font-size:14px}
+.a-line{display:flex;justify-content:space-between;font-size:13px;color:#374151}
+.a-total{display:flex;justify-content:space-between;font-weight:700;border-top:1px solid #eef0f3;padding-top:10px;margin-top:4px}
+.a-pay{height:56px;border:0;border-radius:12px;background:#0e7a4e;color:#fff!important;font-weight:700;font-size:16px;margin-top:6px}
+.a-center{padding:28px 20px;display:flex;flex-direction:column;gap:16px;max-width:420px;margin:0 auto}
+.a-amount{font-size:40px;font-weight:800;text-align:center;letter-spacing:-.02em}
+.a-sub{text-align:center;color:#6b7280;font-size:13px;margin-top:-10px}
+.a-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.a-method{height:64px;border-radius:12px;border:1px solid #e3e6ea;background:#fff;font-weight:600}
+.a-method.on{border-color:#17181a;box-shadow:inset 0 0 0 1px #17181a}
+.a-check{width:72px;height:72px;border-radius:50%;background:#0e7a4e;color:#fff;display:grid;place-items:center;font-size:34px;margin:10px auto 0}
+.a-sec{height:56px;border-radius:12px;border:1px solid #d9dce1;background:#fff;font-weight:600}
+.phone .a-head{padding-top:44px;min-height:88px}
+.phone .a-order{grid-template-columns:1fr;padding:14px}
+.phone .a-menu{grid-template-columns:repeat(2,1fr)}
+.phone .a-tables{grid-template-columns:repeat(2,1fr);padding:14px}
+.phone .a-amount{font-size:34px}
+.tn-hover{outline:1.5px dashed rgba(214,160,0,.95)!important;outline-offset:2px}
+
+/* selection box + popover (tapnote overlay) */
+#selBox{position:fixed;border:2px solid var(--accent);background:rgba(255,210,74,.08);border-radius:6px;pointer-events:none;z-index:40;display:none}
+#selBox .tag{position:absolute;left:-2px;bottom:100%;margin-bottom:4px;background:var(--accent);color:var(--accent-ink);font:700 11px var(--mono);padding:3px 7px;border-radius:5px;white-space:nowrap}
+.pop{position:fixed;z-index:50;width:370px;background:var(--panel);border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.5);padding:14px;display:none}
+.pop.on{display:block}
+.pop-head{display:flex;align-items:center;gap:8px}
+.tag-c{font:700 13px var(--mono);color:var(--accent)}
+.x{margin-left:auto;width:28px;height:28px;border-radius:7px;border:0;background:none;color:var(--muted);font-size:18px}
+.x:hover{background:var(--panel3);color:var(--text)}
+.pop-src{color:var(--muted);margin:2px 0 10px}
+.pop-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.pop textarea{width:100%;height:84px;resize:none;background:var(--panel2);border:1px solid var(--line2);border-radius:10px;padding:10px;outline:none}
+.pop textarea:focus,.sheet textarea:focus{border-color:var(--accent)}
+.pop textarea.err{animation:shake .35s;border-color:var(--red)}
+.pop-link{display:flex;align-items:center;gap:10px;margin:10px 0 12px;font-size:13px;color:var(--muted)}
+.pop-link select{flex:1}
+.pop-actions{display:flex;align-items:center;gap:6px}
+.pop-actions .hint{margin-right:auto;color:var(--dim);font-size:12px}
+
+/* ---------- INBOX view ---------- */
+#v-inbox{display:none}
+#v-inbox.on{display:grid;grid-template-columns:minmax(0,1fr) 480px}
+.inbox-main{display:flex;flex-direction:column;min-height:0;border-right:1px solid var(--line)}
+.inbox-head{padding:18px 22px 12px;display:flex;flex-wrap:wrap;align-items:center;gap:12px;border-bottom:1px solid var(--line)}
+.inbox-head h2{margin:0;font-size:20px;letter-spacing:-.02em}
+.filters{display:flex;gap:4px}
+.filter{background:none;border:0;padding:6px 10px;border-radius:7px;color:var(--muted);font-size:13px;font-weight:600}
+.filter.on{background:var(--panel3);color:var(--text)}
+.inbox-head .right{margin-left:auto;display:flex;gap:12px;align-items:center}
+.list{flex:1;overflow:auto;padding:16px 22px 40px;display:flex;flex-direction:column;gap:10px}
+.note{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;display:grid;grid-template-columns:88px 1fr;gap:14px}
+.note.running{border-color:rgba(90,169,255,.45)}
+.note.needs{border-color:rgba(182,156,255,.45)}
+.shot{width:88px;height:64px;border-radius:8px;background:#f5f6f8;position:relative;overflow:hidden;border:1px solid var(--line2)}
+.shot i{position:absolute;left:8px;right:8px;height:6px;border-radius:3px;background:#dfe2e7}
+.shot em{position:absolute;border:2px solid var(--accent);border-radius:4px;background:rgba(255,210,74,.18)}
+.note-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
+.nid{font:700 12px var(--mono);color:var(--dim)}
+.note-text{font-weight:600;font-size:14.5px}
+.note-meta{display:flex;flex-wrap:wrap;gap:6px 12px;color:var(--muted);font-size:12px;margin-top:6px}
+.note-meta .mono{color:var(--muted)}
+.note-meta .comp{color:var(--accent);font-family:var(--mono);font-size:12px}
+.prog{height:4px;border-radius:99px;background:var(--panel3);margin-top:10px;overflow:hidden}
+.prog i{display:block;height:100%;background:var(--blue);transition:width .4s}
+.ask{margin-top:10px;background:rgba(182,156,255,.08);border:1px solid rgba(182,156,255,.25);border-radius:10px;padding:10px}
+.ask p{margin:0 0 8px;font-size:13px}
+.ask .row{display:flex;gap:8px}
+.ask input{flex:1;height:36px;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);padding:0 10px;outline:none}
+.files{margin-top:8px;display:flex;flex-direction:column;gap:3px}
+.files div{font:12px var(--mono);color:var(--muted)}
+.files .a{color:var(--green)}.files .d{color:var(--red)}
+.note-actions{display:flex;gap:6px;margin-top:10px}
+.empty{color:var(--dim);text-align:center;padding:60px 0}
+.term{display:flex;flex-direction:column;min-height:0;background:#0a0b0d}
+.term-head{height:52px;display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}
+.term-head b{color:var(--text)}
+#term{flex:1;overflow:auto;padding:14px 16px 30px;font:12.5px/1.65 var(--mono);white-space:pre-wrap;color:#c9ced8}
+#term .sys{color:var(--dim)}
+#term .tool{color:var(--blue)}
+#term .ok{color:var(--green)}
+#term .ask{color:var(--violet);background:none;border:0;padding:0;margin:0}
+#term .user{color:var(--accent)}
+.cursor{display:inline-block;width:8px;height:15px;background:var(--text);vertical-align:-3px;animation:pulse 1s steps(1) infinite}
+
+/* ---------- FLOW view ---------- */
+#v-flow{display:none}
+#v-flow.on{display:grid;grid-template-columns:minmax(0,1fr) 320px;grid-template-rows:auto minmax(0,1fr)}
+.flow-tools{grid-column:1/-1;display:flex;align-items:center;gap:10px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--panel)}
+.flow-tools .sep{width:1px;height:22px;background:var(--line2)}
+.flow-tools .file{color:var(--muted);margin-left:auto}
+.canvas-wrap{overflow:auto;position:relative;background:var(--bg) radial-gradient(circle,#262a33 1px,transparent 1.2px) 0 0/22px 22px}
+#flowInner{position:relative;width:1500px;height:820px}
+#edgesSvg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.edge{fill:none;stroke:#566072;stroke-width:2}
+.edge.pending{stroke:var(--accent);stroke-dasharray:6 5}
+.edge.planned{stroke:#566072;stroke-dasharray:4 5}
+.edge.sel{stroke:var(--text);stroke-width:2.5}
+.edge.flash{stroke:var(--green);stroke-width:3}
+.elabel{position:absolute;transform:translate(-50%,-50%);background:var(--panel2);border:1px solid var(--line2);color:#c8cdd6;font:600 11.5px var(--sans);padding:3px 8px;border-radius:99px;white-space:nowrap;cursor:pointer;z-index:2}
+.elabel.pending{border-color:rgba(255,210,74,.5);color:var(--accent)}
+.elabel.sel{border-color:var(--text);color:var(--text)}
+.node{position:absolute;width:196px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;padding:10px 12px 12px;cursor:grab;user-select:none;z-index:3;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.node:active{cursor:grabbing}
+.node.sel{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft),0 8px 24px rgba(0,0,0,.25)}
+.node.planned{border-style:dashed;background:rgba(21,23,28,.7)}
+.node.found{border-color:rgba(90,169,255,.5)}
+.node.here{box-shadow:0 0 0 3px rgba(61,214,140,.25),0 8px 24px rgba(0,0,0,.25)}
+.node-head{display:flex;align-items:center;gap:7px;font-weight:700}
+.sdot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+.planned .sdot{background:var(--dim)}
+.found .sdot{background:var(--blue)}
+.nbadge{margin-left:auto;font:700 11px var(--sans);background:var(--accent);color:var(--accent-ink);border-radius:99px;padding:1px 7px}
+.node-route{font:11.5px var(--mono);color:var(--muted);margin:2px 0 8px}
+.thumb{height:62px;border-radius:7px;background:#f5f6f8;position:relative;overflow:hidden}
+.planned .thumb{background:transparent;border:1px dashed var(--line2);display:grid;place-items:center;color:var(--dim);font-size:11px}
+.thumb i{position:absolute;border-radius:3px;background:#dfe2e7}
+.thumb i.g{background:#0e7a4e}
+.port{position:absolute;top:50%;width:14px;height:14px;border-radius:50%;margin-top:-7px;background:var(--panel);border:2px solid var(--line2)}
+.port.out{right:-8px;cursor:crosshair}
+.port.out:hover{border-color:var(--accent);background:var(--accent)}
+.port.in{left:-8px;pointer-events:none}
+.side{border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:18px}
+.side h3{margin:0 0 2px;font-size:17px}
+.side .sub{color:var(--muted);font-size:12.5px;margin-bottom:16px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field span{font-size:12px;color:var(--muted)}
+.field input,.field select,.field textarea{background:var(--panel2);border:1px solid var(--line2);border-radius:8px;height:36px;padding:0 10px;outline:none}
+.field textarea{height:70px;padding:8px 10px;resize:none}
+.field input:focus,.field textarea:focus{border-color:var(--accent)}
+.sec{margin:18px 0 0;padding-top:14px;border-top:1px solid var(--line)}
+.linkrow{display:flex;align-items:center;gap:8px;padding:7px 0;font-size:13px;border-bottom:1px solid rgba(255,255,255,.03)}
+.linkrow .mono{color:var(--muted)}
+.linkrow .grow{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend{display:grid;gap:8px;font-size:13px;color:var(--muted)}
+.legend div{display:flex;align-items:center;gap:10px}
+.lg-line{width:30px;height:0;border-top:2px solid #566072}
+.lg-line.p{border-top:2px dashed var(--accent)}
+.lg-line.pl{border-top:2px dashed #566072}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:18px}
+.stat{background:var(--panel2);border-radius:10px;padding:10px}
+.stat b{display:block;font-size:20px}
+.stat span{font-size:11.5px;color:var(--muted)}
+.tip{font-size:12.5px;color:var(--muted);background:var(--panel2);border-radius:10px;padding:10px 12px;margin-top:14px}
+#tmpEdge{stroke:var(--accent);stroke-width:2;fill:none;stroke-dasharray:5 4}
+
+/* ---------- HOW view ---------- */
+#v-how{overflow:auto;display:none}
+#v-how.on{display:block}
+.how{max-width:1120px;margin:0 auto;padding:40px 28px 80px}
+.how h1{font-size:34px;letter-spacing:-.03em;margin:0 0 8px}
+.how .lead{color:var(--muted);font-size:16px;max-width:680px;margin:0 0 30px}
+.arch{display:grid;grid-template-columns:1fr 60px 1.25fr 60px 1fr;align-items:stretch;margin-bottom:40px}
+.col{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.col.core{border-color:rgba(255,210,74,.45);background:linear-gradient(180deg,rgba(255,210,74,.06),var(--panel) 40%)}
+.col h4{margin:0 0 2px;font-size:15px}
+.col .s{color:var(--muted);font-size:12.5px;margin-bottom:12px}
+.item{background:var(--panel2);border-radius:9px;padding:9px 11px;margin-top:7px;font-size:13px}
+.item small{display:block;color:var(--muted);font-size:11.5px}
+.arrow{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;color:var(--dim);font:11px var(--mono)}
+.arrow b{font-size:22px;color:var(--accent);font-weight:400}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:40px}
+.step{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px}
+.step .n{width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:800;font-size:13px;margin-bottom:10px}
+.step b{display:block;margin-bottom:4px}
+.step p{margin:0;color:var(--muted);font-size:13px}
+.code{background:#0a0b0d;border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:13px/1.8 var(--mono);color:#c9ced8;margin-bottom:40px;white-space:pre}
+.code .c{color:var(--dim)}
+.code .p{color:var(--accent)}
+.how h2{font-size:20px;margin:0 0 12px}
+.tree{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px;font:13px/1.75 var(--mono);color:#c9ced8;white-space:pre}
+.tree .c{color:var(--dim)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+
+/* toast + modal */
+#toasts{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;z-index:90;pointer-events:none}
+.toast{background:#f2f3f5;color:#14161a;font-weight:600;font-size:13px;padding:10px 16px;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.4);animation:tin .2s ease}
+@keyframes tin{from{opacity:0;transform:translateY(8px)}}
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:80;display:none;place-items:center}
+.modal-bg.on{display:grid}
+.modal{width:560px;max-width:92vw;background:var(--panel);border:1px solid var(--line2);border-radius:14px;padding:18px}
+.modal h3{margin:0 0 12px}
+.modal pre{background:#0a0b0d;border:1px solid var(--line);border-radius:10px;padding:14px;font:12.5px/1.6 var(--mono);color:#c9ced8;max-height:360px;overflow:auto;margin:0 0 14px}
+.modal .row{display:flex;justify-content:flex-end;gap:8px}
+#edgePop{width:330px}
+#edgePop input[type=text]{width:100%;height:40px;background:var(--panel2);border:1px solid var(--line2);border-radius:9px;padding:0 10px;outline:none;margin:10px 0}
+#edgePop label.chk{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);margin-bottom:12px}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="logo"><span class="logo-mark"></span>tapnote</div>
+  <span class="ver">mockup · v0</span>
+  <nav class="tabs">
+    <button class="tab on" data-view="live">Live app</button>
+    <button class="tab" data-view="flow">Flow Studio</button>
+    <button class="tab" data-view="inbox">Inbox <span class="badge" id="inboxBadge">0</span></button>
+    <button class="tab" data-view="how">How it works</button>
+  </nav>
+  <div class="top-right">
+    <div class="status"><span class="dot"></span><span class="mono">daemon · localhost:4711</span></div>
+    <select class="sel" id="worker" title="AI worker">
+      <option>Claude Code</option><option>Codex</option><option>Gemini CLI</option>
+    </select>
+  </div>
+</header>
+
+<main>
+  <!-- LIVE -->
+  <section class="view on" id="v-live">
+    <div class="live-main">
+      <div class="live-bar">
+        <span><b>Right-click</b> any element in your running app to leave a note.</span>
+        <span class="switch on" id="recSwitch" style="margin-left:auto"><span class="rec"></span>Record flow while I navigate<i></i></span>
+      </div>
+      <div class="browser">
+        <div class="chrome">
+          <div class="lights"><i></i><i></i><i></i></div>
+          <div class="url" id="url">localhost:5173/order</div>
+          <div class="tn-live"><span class="logo-mark"></span>tapnote connected · React</div>
+        </div>
+        <div id="webApp"></div>
+      </div>
+    </div>
+    <div class="phone-col">
+      <div class="live-bar" style="align-self:flex-start"><span><b>iPhone</b> · Flutter (debug)</span></div>
+      <div class="phone" id="phone">
+        <div class="phone-screen" id="phoneScreen">
+          <div class="notch"></div>
+          <div class="pick-banner" id="pickBanner"><span class="rec"></span>Tap the element you want to change</div>
+          <div id="phoneApp"></div>
+          <button class="bubble" id="bubble" title="tapnote"><span class="logo-mark"></span></button>
+          <div class="sheet" id="sheet">
+            <div class="grab"></div>
+            <div class="pop-head"><span class="tag-c" id="sheetComp"></span><button class="x" id="sheetClose">×</button></div>
+            <div class="mono pop-src" id="sheetSrc" style="margin:0"></div>
+            <textarea id="sheetText" placeholder="What should happen?"></textarea>
+            <div class="row"><button class="btn" id="sheetNow">Send now</button><button class="btn primary" id="sheetQueue">Add to queue</button></div>
+          </div>
+        </div>
+      </div>
+      <div class="gestures">
+        <div class="label" style="margin:4px 0 0">Ways to open tapnote on touch screens</div>
+        <button class="gesture" id="gTwo"><span class="g-ico">✌</span><span><b>Two-finger long press</b>Hold two fingers on any element</span></button>
+        <button class="gesture" id="gBubble"><span class="g-ico">●</span><span><b>Floating bubble</b>Tap it, then tap an element</span></button>
+        <button class="gesture" id="gShake"><span class="g-ico">≋</span><span><b>Shake device</b>Shake to enter pick mode</span></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLOW -->
+  <section class="view" id="v-flow">
+    <div class="flow-tools">
+      <span class="switch on" id="recSwitch2"><span class="rec"></span>Recording navigation<i></i></span>
+      <span class="sep"></span>
+      <button class="btn sm" id="scanBtn">Scan routes from code</button>
+      <button class="btn sm" id="addPageBtn">+ Page</button>
+      <button class="btn sm" id="exportBtn">Export Mermaid</button>
+      <span class="file mono">.tapnote/flow.json · saved</span>
+    </div>
+    <div class="canvas-wrap" id="canvasWrap">
+      <div id="flowInner">
+        <svg id="edgesSvg">
+          <defs>
+            <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#566072"/></marker>
+            <marker id="arP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ffd24a"/></marker>
+          </defs>
+          <g id="edgeG"></g>
+          <path id="tmpEdge" d=""/>
+        </svg>
+        <div id="labelLayer"></div>
+        <div id="nodeLayer"></div>
+      </div>
+    </div>
+    <aside class="side" id="side"></aside>
+  </section>
+
+  <!-- INBOX -->
+  <section class="view" id="v-inbox">
+    <div class="inbox-main">
+      <div class="inbox-head">
+        <h2>Inbox</h2>
+        <div class="filters" id="filters">
+          <button class="filter on" data-f="all">All</button>
+          <button class="filter" data-f="open">Open</button>
+          <button class="filter" data-f="needs">Needs answer</button>
+          <button class="filter" data-f="done">Done</button>
+        </div>
+        <div class="right">
+          <span class="switch on" id="autoSwitch">Auto-run next<i></i></span>
+          <button class="btn sm" id="runNext">Run next</button>
+        </div>
+      </div>
+      <div class="list" id="list"></div>
+    </div>
+    <div class="term">
+      <div class="term-head"><span class="dot"></span><b id="termTitle">Claude Code</b><span>· connected to tapnote via MCP</span></div>
+      <div id="term"></div>
+    </div>
+  </section>
+
+  <!-- HOW -->
+  <section class="view" id="v-how">
+    <div class="how">
+      <h1>Point at it. Say what should happen. Your AI builds it.</h1>
+      <p class="lead">tapnote runs next to your app while you develop. Right-click or long-press any element, write a note, and it lands in a queue that Claude Code or Codex works through one task at a time, with the exact file and line attached. The same tool keeps a living map of how every page connects.</p>
+
+      <div class="arch">
+        <div class="col">
+          <h4>Adapters</h4><div class="s">Dev-only, inside your app</div>
+          <div class="item">Web<small>React · Vue · Svelte · HTML</small></div>
+          <div class="item">Flutter<small>iOS · Android · Web · Desktop</small></div>
+          <div class="item">React Native<small>iOS · Android · Expo</small></div>
+          <div class="item">Screenshot mode<small>SwiftUI · Compose · anything</small></div>
+        </div>
+        <div class="arrow"><b>→</b>WebSocket</div>
+        <div class="col core">
+          <h4>tapnote daemon</h4><div class="s">npx tapnote · runs on your computer</div>
+          <div class="item">Note queue<small>auto-runs the next task when one finishes</small></div>
+          <div class="item">flow.json<small>pages, links and behaviour, committed with your code</small></div>
+          <div class="item">Flow Studio + Inbox<small>web UI on localhost:4711</small></div>
+          <div class="item">MCP server + CLI runners<small>works with any agent you already use</small></div>
+        </div>
+        <div class="arrow"><b>⇄</b>MCP / CLI</div>
+        <div class="col">
+          <h4>Your AI worker</h4><div class="s">Whatever you already use</div>
+          <div class="item">Claude Code<small>claude mcp add tapnote</small></div>
+          <div class="item">Codex<small>codex mcp add tapnote</small></div>
+          <div class="item">Gemini CLI, others<small>any MCP-capable agent</small></div>
+        </div>
+      </div>
+
+      <div class="steps">
+        <div class="step"><div class="n">1</div><b>Point</b><p>Right-click on desktop. On a phone, use a two-finger long press, the bubble, or a shake.</p></div>
+        <div class="step"><div class="n">2</div><b>Note</b><p>Say what should happen. Optionally connect it to another page on the flow map.</p></div>
+        <div class="step"><div class="n">3</div><b>Queue</b><p>The worker takes notes one by one and starts the next as soon as one finishes.</p></div>
+        <div class="step"><div class="n">4</div><b>Review</b><p>See the changed files in the Inbox. Unclear notes come back as questions and don't block the queue.</p></div>
+      </div>
+
+      <div class="grid2">
+        <div>
+          <h2>Setup</h2>
+<div class="code"><span class="c"># in your project</span>
+<span class="p">$</span> npx tapnote init        <span class="c"># detects React / Flutter / RN</span>
+<span class="p">$</span> npx tapnote             <span class="c"># daemon + Flow Studio</span>
+
+<span class="c"># connect your worker (pick one)</span>
+<span class="p">$</span> claude mcp add tapnote -- npx tapnote mcp
+<span class="p">$</span> codex  mcp add tapnote -- npx tapnote mcp
+
+<span class="c"># then, in Claude Code or Codex:</span>
+<span class="p">></span> work through the tapnote queue</div>
+        </div>
+        <div>
+          <h2>What lands in your repo</h2>
+<div class="tree">.tapnote/
+├─ flow.json        <span class="c"># pages + links + behaviour</span>
+├─ notes/           <span class="c"># one JSON file per note</span>
+│  └─ 0012.json
+├─ shots/           <span class="c"># element screenshots</span>
+└─ tapnote.config.json  <span class="c"># worker, port, adapters</span></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<!-- overlays -->
+<div id="selBox"><span class="tag" id="selTag"></span></div>
+<div class="pop" id="pop">
+  <div class="pop-head"><span class="tag-c" id="popComp"></span><button class="x" data-act="cancel">×</button></div>
+  <div class="mono pop-src" id="popSrc"></div>
+  <div class="pop-chips" id="popChips"></div>
+  <textarea id="popText" placeholder="What should happen? e.g. Ask for confirmation before charging the card"></textarea>
+  <label class="pop-link">Connect to page <select class="sel" id="popLink"></select></label>
+  <div class="pop-actions"><span class="hint"><span class="kbd">Ctrl</span> + <span class="kbd">Enter</span> to queue</span><button class="btn ghost" data-act="cancel">Cancel</button><button class="btn" data-act="now">Send now</button><button class="btn primary" data-act="queue">Add to queue</button></div>
+</div>
+<div class="pop" id="edgePop">
+  <div class="pop-head"><b id="edgePopTitle"></b><button class="x" data-act="cancel">×</button></div>
+  <input type="text" id="edgeLabel" placeholder="What triggers it? e.g. tap Print receipt">
+  <label class="chk"><input type="checkbox" id="edgeTask"> Send to worker: build this link</label>
+  <div class="pop-actions"><span class="hint"></span><button class="btn ghost" data-act="cancel">Cancel</button><button class="btn primary" data-act="create">Create link</button></div>
+</div>
+<div class="modal-bg" id="modalBg"><div class="modal"><h3 id="modalTitle"></h3><pre id="modalPre"></pre><div class="row"><button class="btn" id="modalCopy">Copy</button><button class="btn primary" id="modalClose">Close</button></div></div></div>
+<div id="toasts"></div>
+
+<script>
+/* ============================================================
+   tapnote — interactive mockup. All data is simulated in-page.
+   ============================================================ */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------- state ---------------- */
+const state = {
+  worker: 'Claude Code',
+  autoNext: true,
+  recording: true,
+  filter: 'all',
+  selected: null,           // {type:'page'|'edge', id}
+  nextId: 14,
+  nextEdge: 20,
+  pages: [
+    { id: 'login',    name: 'Login',    route: '/login',    src: 'Login',    status: 'built',   x: 40,   y: 250 },
+    { id: 'tables',   name: 'Tables',   route: '/tables',   src: 'Tables',   status: 'built',   x: 300,  y: 250 },
+    { id: 'order',    name: 'Order',    route: '/order',    src: 'Order',    status: 'built',   x: 580,  y: 110 },
+    { id: 'payment',  name: 'Payment',  route: '/payment',  src: 'Payment',  status: 'built',   x: 860,  y: 110 },
+    { id: 'receipt',  name: 'Receipt',  route: '/receipt',  src: 'Receipt',  status: 'built',   x: 1140, y: 250 },
+    { id: 'settings', name: 'Settings', route: '/settings', src: 'Settings', status: 'planned', x: 300,  y: 520 },
+  ],
+  edges: [
+    { id: 'e1', from: 'login',  to: 'tables',   label: 'tap Sign in' },
+    { id: 'e2', from: 'tables', to: 'order',    label: 'tap TableCard' },
+    { id: 'e3', from: 'order',  to: 'payment',  label: 'tap PayButton' },
+    { id: 'e4', from: 'order',  to: 'tables',   label: 'tap BackButton' },
+    { id: 'e5', from: 'tables', to: 'settings', label: 'tap Settings icon', planned: true },
+    { id: 'e6', from: 'receipt', to: 'tables',  label: 'tap PrintButton', pending: true },
+  ],
+  notes: [],
+  term: [],
+};
+
+const COMP_LINE = { AppBar: 12, TableCard: 31, SettingsIcon: 18, BackButton: 9, MenuItemCard: 48, OrderTicket: 72, PayButton: 88,
+  PaymentMethodTile: 27, ConfirmPaymentButton: 54, PaidBadge: 14, PrintButton: 33, NewOrderButton: 41 };
+const FILE = { tables: 'Tables', order: 'Order', payment: 'Payment', receipt: 'Receipt' };
+function srcOf(comp, screen, platform) {
+  const line = COMP_LINE[comp] || 20;
+  return platform === 'web' ? `src/screens/${FILE[screen]}.tsx:${line}` : `lib/screens/${screen}_screen.dart:${line}`;
+}
+const page = id => state.pages.find(p => p.id === id);
+const pageName = id => page(id)?.name || id;
+const platLabel = p => p === 'web' ? 'Web · React' : 'iOS · Flutter';
+
+function seedNotes() {
+  const mk = (id, text, comp, pg, platform, status, extra = {}) => ({
+    id, text, comp, page: pg, platform, src: srcOf(comp, pg, platform), status, log: [], step: 0, ...extra });
+  state.notes = [
+    mk(8,  'Table cards should show how many guests are seated', 'TableCard', 'tables', 'web', 'done',
+       { files: [{ f: 'src/screens/Tables.tsx', a: 14, d: 3 }] }),
+    mk(9,  'Back button needs a bigger touch area, at least 56 px', 'BackButton', 'order', 'flutter', 'done',
+       { files: [{ f: 'lib/screens/order_screen.dart', a: 4, d: 2 }] }),
+    mk(10, 'Change this', 'PaymentMethodTile', 'payment', 'web', 'needs',
+       { question: 'What should change here: the label, the icon, or the order of the payment methods?' }),
+    mk(11, 'Ask for confirmation before charging the card', 'PayButton', 'order', 'web', 'running'),
+    mk(12, 'Add a "Split bill" button next to Pay', 'OrderTicket', 'order', 'web', 'queued'),
+    mk(13, 'After printing, go back to the Tables screen', 'PrintButton', 'receipt', 'flutter', 'queued', { linkTo: 'tables' }),
+  ];
+  const r = state.notes.find(n => n.status === 'running');
+  r.plan = planFor(r); r.step = 2; r.log = r.plan.slice(0, 2);
+}
+
+/* ---------------- demo app (the user's app) ---------------- */
+const MENU = [['Adobo', 9.5], ['Sinigang', 11], ['Lumpia', 6], ['Pancit', 8.5], ['Halo-halo', 5.5], ['Iced tea', 3]];
+function appHTML(p, screen) {
+  const t = c => `data-tn="${c}" data-src="${srcOf(c, screen, p)}"`;
+  if (screen === 'tables') return `
+    <div class="a-head" ${t('AppBar')}><b>Tables</b><span>Floor 1 · 3 open</span><button class="a-gear" ${t('SettingsIcon')}>⚙</button></div>
+    <div class="a-tables">${[1, 2, 3, 4, 5, 6].map(i => { const busy = [2, 4, 5].includes(i);
+      return `<button class="a-table ${busy ? 'busy' : ''}" ${t('TableCard')} data-go="order">T${i}<small>${busy ? (i + 1) + ' guests' : 'Free'}</small></button>`; }).join('')}</div>`;
+  if (screen === 'order') return `
+    <div class="a-head" ${t('AppBar')}><button class="a-back" ${t('BackButton')} data-go="tables">‹</button><b>Table 4</b><span>Order #1042</span></div>
+    <div class="a-order">
+      <div class="a-menu">${MENU.map(([n, pr]) => `<button class="a-item" ${t('MenuItemCard')}><div class="ph"></div><b>${n}</b><small>$${pr.toFixed(2)}</small></button>`).join('')}</div>
+      <div class="a-ticket" ${t('OrderTicket')}>
+        <h4>Current order</h4>
+        <div class="a-line"><span>2 × Adobo</span><span>$19.00</span></div>
+        <div class="a-line"><span>1 × Lumpia</span><span>$6.00</span></div>
+        <div class="a-line"><span>1 × Pancit</span><span>$8.50</span></div>
+        <div class="a-line"><span>1 × Iced tea</span><span>$3.00</span></div>
+        <div class="a-total"><span>Total</span><span>$36.50</span></div>
+        <button class="a-pay" ${t('PayButton')} data-go="payment">Pay $36.50</button>
+      </div>
+    </div>`;
+  if (screen === 'payment') return `
+    <div class="a-head" ${t('AppBar')}><button class="a-back" ${t('BackButton')} data-go="order">‹</button><b>Payment</b><span>Table 4</span></div>
+    <div class="a-center">
+      <div class="a-amount">$36.50</div><div class="a-sub">Order #1042</div>
+      <div class="a-methods">${['Cash', 'Card', 'QR'].map((m, i) => `<button class="a-method ${i === 1 ? 'on' : ''}" ${t('PaymentMethodTile')}>${m}</button>`).join('')}</div>
+      <button class="a-pay" ${t('ConfirmPaymentButton')} data-go="receipt">Confirm payment</button>
+    </div>`;
+  return `
+    <div class="a-head" ${t('AppBar')}><b>Receipt</b><span>Order #1042</span></div>
+    <div class="a-center">
+      <div class="a-check" ${t('PaidBadge')}>✓</div>
+      <div class="a-amount" style="font-size:26px">Paid $36.50</div><div class="a-sub">Card ending 4242</div>
+      <button class="a-sec" ${t('PrintButton')}>Print receipt</button>
+      <button class="a-pay" ${t('NewOrderButton')} data-go="tables">New order</button>
+    </div>`;
+}
+const apps = { web: { el: $('#webApp'), screen: 'order' }, flutter: { el: $('#phoneApp'), screen: 'tables' } };
+function mount(p) {
+  const a = apps[p];
+  a.el.innerHTML = `<div class="app">${appHTML(p, a.screen)}</div>`;
+  if (p === 'web') $('#url').textContent = 'localhost:5173/' + a.screen;
+  if (state.selected === null) renderSide();
+  markHere();
+}
+function navigate(p, to, comp) {
+  const from = apps[p].screen;
+  if (from === to) return;
+  apps[p].screen = to; mount(p);
+  if (!state.recording) return;
+  let e = state.edges.find(x => x.from === from && x.to === to);
+  if (!e) {
+    e = { id: 'e' + state.nextEdge++, from, to, label: 'tap ' + comp, recorded: true };
+    state.edges.push(e);
+    toast(`Recorded a new link: ${pageName(from)} → ${pageName(to)}`);
+  }
+  e.flash = Date.now();
+  renderFlow(); setTimeout(renderEdges, 1300);
+}
+
+/* hover + right-click + click handling */
+let phonePick = false;
+for (const p of ['web', 'flutter']) {
+  const el = apps[p].el;
+  el.addEventListener('click', e => {
+    const tn = e.target.closest('[data-tn]');
+    if (p === 'flutter' && phonePick) { e.preventDefault(); if (tn) openSheet(tn); return; }
+    const m = e.target.closest('.a-method');
+    if (m) $$('.a-method', el).forEach(x => x.classList.toggle('on', x === m));
+    const go = e.target.closest('[data-go]');
+    if (go) navigate(p, go.dataset.go, go.dataset.tn);
+  });
+  el.addEventListener('contextmenu', e => {
+    const tn = e.target.closest('[data-tn]');
+    if (!tn) return;
+    e.preventDefault();
+    openPop(tn, p, e.clientX, e.clientY);
+  });
+  el.addEventListener('mouseover', e => {
+    if ($('#pop').classList.contains('on')) return;
+    $$('.tn-hover').forEach(x => x.classList.remove('tn-hover'));
+    const tn = e.target.closest('[data-tn]'); if (tn) tn.classList.add('tn-hover');
+  });
+  el.addEventListener('mouseleave', () => $$('.tn-hover').forEach(x => x.classList.remove('tn-hover')));
+  el.addEventListener('scroll', closePop);
+}
+
+/* ---------------- note popover (desktop) ---------------- */
+let popCtx = null;
+function showSel(el) {
+  const r = el.getBoundingClientRect(), b = $('#selBox');
+  Object.assign(b.style, { display: 'block', left: r.left - 3 + 'px', top: r.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' });
+  $('#selTag').textContent = `<${el.dataset.tn}>  ${el.dataset.src}`;
+}
+function linkOptions(exclude) {
+  return `<option value="">None</option>` + state.pages.filter(pg => pg.id !== exclude)
+    .map(pg => `<option value="${pg.id}">${esc(pg.name)}${pg.status === 'planned' ? ' (planned)' : ''}</option>`).join('');
+}
+function openPop(el, platform, x, y) {
+  $$('.tn-hover').forEach(z => z.classList.remove('tn-hover'));
+  popCtx = { comp: el.dataset.tn, src: el.dataset.src, page: apps[platform].screen, platform };
+  showSel(el);
+  $('#popComp').textContent = `<${popCtx.comp}>`;
+  $('#popSrc').textContent = popCtx.src;
+  $('#popChips').innerHTML = `<span class="chip">Page: ${esc(pageName(popCtx.page))}</span><span class="chip">${platLabel(platform)}</span><span class="chip">Screenshot attached</span>`;
+  $('#popLink').innerHTML = linkOptions(popCtx.page);
+  const t = $('#popText'); t.value = ''; t.classList.remove('err');
+  const pop = $('#pop'); pop.classList.add('on');
+  const w = 370, h = pop.offsetHeight;
+  pop.style.left = Math.min(x + 12, innerWidth - w - 12) + 'px';
+  pop.style.top = Math.max(12, Math.min(y + 12, innerHeight - h - 12)) + 'px';
+  setTimeout(() => t.focus(), 0);
+}
+function closePop() { $('#pop').classList.remove('on'); $('#selBox').style.display = 'none'; popCtx = null; }
+$('#pop').addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (!act) return;
+  if (act === 'cancel') return closePop();
+  const ok = submitNote({ ...popCtx, text: $('#popText').value, linkTo: $('#popLink').value, priority: act === 'now' });
+  if (ok) closePop(); else { const t = $('#popText'); t.classList.remove('err'); void t.offsetWidth; t.classList.add('err'); }
+});
+$('#popText').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) $('#pop [data-act=queue]').click();
+  if (e.key === 'Escape') closePop();
+});
+document.addEventListener('mousedown', e => {
+  if ($('#pop').classList.contains('on') && !e.target.closest('#pop')) closePop();
+  if ($('#edgePop').classList.contains('on') && !e.target.closest('#edgePop')) closeEdgePop();
+});
+
+/* ---------------- phone: bubble / shake / two-finger ---------------- */
+function setPick(on) {
+  phonePick = on;
+  $('#bubble').classList.toggle('on', on);
+  $('#pickBanner').classList.toggle('on', on);
+  $('#phoneScreen').classList.toggle('picking', on);
+}
+let sheetCtx = null;
+function openSheet(el) {
+  setPick(false);
+  sheetCtx = { comp: el.dataset.tn, src: el.dataset.src, page: apps.flutter.screen, platform: 'flutter' };
+  $('#sheetComp').textContent = `<${sheetCtx.comp}>`;
+  $('#sheetSrc').textContent = sheetCtx.src;
+  $('#sheetText').value = '';
+  $('#sheet').classList.add('on');
+  setTimeout(() => $('#sheetText').focus(), 250);
+}
+const closeSheet = () => { $('#sheet').classList.remove('on'); sheetCtx = null; };
+$('#bubble').onclick = () => setPick(!phonePick);
+$('#sheetClose').onclick = closeSheet;
+$('#sheetQueue').onclick = () => { if (submitNote({ ...sheetCtx, text: $('#sheetText').value })) closeSheet(); };
+$('#sheetNow').onclick = () => { if (submitNote({ ...sheetCtx, text: $('#sheetText').value, priority: true })) closeSheet(); };
+$('#gBubble').onclick = () => setPick(true);
+$('#gShake').onclick = () => { const ph = $('#phone'); ph.classList.remove('shake'); void ph.offsetWidth; ph.classList.add('shake'); setTimeout(() => setPick(true), 450); };
+$('#gTwo').onclick = () => { const el = $('#phoneApp [data-tn="TableCard"], #phoneApp [data-tn="PayButton"], #phoneApp [data-tn]'); toast('Two-finger long press detected'); openSheet(el); };
+
+/* ---------------- notes + queue engine ---------------- */
+function submitNote({ text, comp, src, page: pg, platform, linkTo, priority }) {
+  text = (text || '').trim();
+  if (!text && !linkTo) return false;
+  if (!text) text = `Make <${comp}> open the ${pageName(linkTo)} page`;
+  const n = { id: state.nextId++, text, comp, src, page: pg, platform, linkTo: linkTo || null, status: 'queued', log: [], step: 0,
+    willAsk: text.length < 14 };
+  const idx = state.notes.findIndex(x => x.status === 'queued');
+  if (priority && idx >= 0) state.notes.splice(idx, 0, n); else state.notes.push(n);
+  if (linkTo && !state.edges.some(e => e.from === pg && e.to === linkTo))
+    state.edges.push({ id: 'e' + state.nextEdge++, from: pg, to: linkTo, label: 'tap ' + comp, pending: true });
+  toast(priority ? `Note #${n.id} is next in line` : `Note #${n.id} added to the queue`);
+  renderAll();
+  return true;
+}
+function cleanFile(src) { return src.replace(/:\d+$/, ''); }
+function planFor(n) {
+  const f = cleanFile(n.src);
+  const lines = [
+    { t: `● tapnote.next_note()  →  #${n.id} "${n.text}"`, c: 'tool' },
+    { t: `  <${n.comp}> at ${n.src} · page "${pageName(n.page)}" · ${platLabel(n.platform)}`, c: 'sys' },
+    { t: `● tapnote.get_flow("${n.page}")  →  ${state.edges.filter(e => e.from === n.page).length} outgoing links${n.linkTo ? `, new link to "${pageName(n.linkTo)}"` : ''}`, c: 'tool' },
+    { t: `● Read ${f}`, c: 'tool' },
+    { t: `● Edit ${f}`, c: 'tool' },
+  ];
+  if (n.linkTo) lines.push({ t: `● Edit ${n.platform === 'web' ? 'src/router.tsx' : 'lib/router.dart'}`, c: 'tool' });
+  lines.push({ t: `● Run tests  →  all passed`, c: 'tool' }, { t: `✓ tapnote.complete(#${n.id})`, c: 'ok' });
+  return lines;
+}
+function startNote(n) {
+  n.status = 'running'; n.plan = planFor(n); n.step = 0; n.log = [];
+  term(`\n# ${state.worker} picked up note #${n.id}`, 'sys');
+}
+function advance(n) {
+  const line = n.plan[n.step++]; n.log.push(line); term(line.t, line.c);
+  if (n.willAsk && n.step === 3) {
+    n.status = 'needs';
+    n.question = `"${n.text}" is not specific enough. What exactly should happen when someone uses <${n.comp}>?`;
+    term(`? tapnote.ask(#${n.id})  →  waiting for your answer, moving on to the next note`, 'ask');
+    toast(`#${n.id} needs your answer`);
+    return;
+  }
+  if (n.step >= n.plan.length) {
+    n.status = 'done';
+    n.files = [{ f: cleanFile(n.src), a: 6 + (n.id * 7) % 23, d: (n.id * 3) % 7 }];
+    if (n.linkTo) {
+      n.files.push({ f: n.platform === 'web' ? 'src/router.tsx' : 'lib/router.dart', a: 3, d: 0 });
+      const e = state.edges.find(x => x.from === n.page && x.to === n.linkTo); if (e) e.pending = false;
+    }
+    toast(`#${n.id} done`);
+  }
+}
+function tick() {
+  const run = state.notes.find(n => n.status === 'running');
+  if (run) advance(run);
+  else if (state.autoNext) { const next = state.notes.find(n => n.status === 'queued'); if (next) startNote(next); else return; }
+  else return;
+  renderInbox(); renderBadges(); if ($('#v-flow').classList.contains('on')) renderFlow();
+}
+setInterval(tick, 1100);
+
+function term(t, c = '') { state.term.push({ t, c }); if (state.term.length > 400) state.term.shift(); renderTerm(); }
+function renderTerm() {
+  const el = $('#term'), atBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+  el.innerHTML = state.term.map(l => `<div class="${l.c}">${esc(l.t)}</div>`).join('') + '<span class="cursor"></span>';
+  if (atBottom) el.scrollTop = el.scrollHeight;
+}
+
+/* ---------------- inbox rendering ---------------- */
+const ORDER = { running: 0, needs: 1, queued: 2, done: 3 };
+function shotHTML(n) {
+  const y = { PayButton: 40, OrderTicket: 14, PrintButton: 34, BackButton: 4, TableCard: 18, PaymentMethodTile: 28 }[n.comp] ?? 22;
+  return `<div class="shot"><i style="top:8px;width:40%"></i><i style="top:22px"></i><i style="top:34px;right:30px"></i><i style="top:46px;right:14px"></i><em style="left:${n.comp === 'BackButton' ? 6 : 14}px;top:${y}px;width:${n.comp === 'BackButton' ? 16 : 58}px;height:14px"></em></div>`;
+}
+function renderInbox() {
+  const f = state.filter;
+  const list = state.notes
+    .filter(n => f === 'all' || (f === 'open' && n.status !== 'done') || n.status === f)
+    .map((n, i) => ({ n, i }))
+    .sort((a, b) => ORDER[a.n.status] - ORDER[b.n.status] || (a.n.status === 'done' ? b.n.id - a.n.id : a.i - b.i))
+    .map(x => x.n);
+  const label = { queued: 'Queued', running: 'Working', needs: 'Needs answer', done: 'Done' };
+  let qPos = 0;
+  $('#list').innerHTML = list.length ? list.map(n => {
+    if (n.status === 'queued') qPos++;
+    const meta = `<div class="note-meta"><span class="comp">&lt;${esc(n.comp)}&gt;</span><span class="mono">${esc(n.src)}</span><span>${esc(pageName(n.page))}${n.linkTo ? ' → ' + esc(pageName(n.linkTo)) : ''}</span><span>${platLabel(n.platform)}</span></div>`;
+    let extra = '';
+    if (n.status === 'running') extra = `<div class="prog"><i style="width:${Math.round(100 * n.step / n.plan.length)}%"></i></div><div class="note-meta"><span>${esc(n.log.at(-1)?.t.replace(/^[●✓]\s*/, '') || 'Starting…')}</span></div>`;
+    if (n.status === 'needs') extra = `<div class="ask"><p><b>${esc(state.worker)} asks:</b> ${esc(n.question)}</p><div class="row"><input data-reply="${n.id}" placeholder="Your answer…"><button class="btn sm primary" data-send="${n.id}">Reply &amp; re-queue</button></div></div>`;
+    if (n.status === 'done') extra = `<div class="files">${n.files.map(x => `<div>${esc(x.f)}  <span class="a">+${x.a}</span> <span class="d">−${x.d}</span></div>`).join('')}</div>`;
+    if (n.status === 'queued') extra = `<div class="note-actions"><button class="btn sm" data-top="${n.id}">Move to top</button><button class="btn sm ghost danger" data-del="${n.id}">Remove</button></div>`;
+    return `<div class="note ${n.status}">${shotHTML(n)}<div><div class="note-top"><span class="nid">#${n.id}</span><span class="pill ${n.status}">${label[n.status]}${n.status === 'queued' ? ' · ' + qPos : ''}</span></div><div class="note-text">${esc(n.text)}</div>${meta}${extra}</div></div>`;
+  }).join('') : `<div class="empty">Nothing here. Right-click something in the Live app to add a note.</div>`;
+}
+$('#list').addEventListener('click', e => {
+  const t = e.target;
+  if (t.dataset.send) reply(+t.dataset.send);
+  if (t.dataset.top) { const i = state.notes.findIndex(n => n.id === +t.dataset.top); const [n] = state.notes.splice(i, 1);
+    state.notes.splice(state.notes.findIndex(x => x.status === 'queued'), 0, n); renderInbox(); }
+  if (t.dataset.del) { state.notes = state.notes.filter(n => n.id !== +t.dataset.del); renderAll(); }
+});
+$('#list').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.dataset.reply) reply(+e.target.dataset.reply); });
+function reply(id) {
+  const n = state.notes.find(x => x.id === id), v = $(`[data-reply="${id}"]`).value.trim();
+  if (!v) return;
+  n.text = `${n.text}: ${v}`; n.willAsk = false; n.status = 'queued'; n.question = null;
+  term(`> answer for #${id}: ${v}`, 'user');
+  toast(`#${id} is back in the queue`); renderAll();
+}
+$('#filters').addEventListener('click', e => {
+  const b = e.target.closest('.filter'); if (!b) return;
+  state.filter = b.dataset.f; $$('.filter').forEach(x => x.classList.toggle('on', x === b)); renderInbox();
+});
+function renderBadges() {
+  const open = state.notes.filter(n => n.status !== 'done').length, needs = state.notes.some(n => n.status === 'needs');
+  const b = $('#inboxBadge'); b.textContent = open; b.classList.toggle('warn', needs);
+}
+
+/* ---------------- flow studio ---------------- */
+const NW = 196, NH = 132;
+function thumbHTML(p) {
+  if (p.status === 'planned') return `<div class="thumb">not built yet</div>`;
+  const layouts = {
+    login: `<i style="left:30%;right:30%;top:14px;height:6px"></i><i style="left:25%;right:25%;top:26px;height:8px"></i><i style="left:25%;right:25%;top:38px;height:8px"></i><i class="g" style="left:25%;right:25%;top:50px;height:7px"></i>`,
+    tables: [0, 1, 2, 3, 4, 5].map(i => `<i style="left:${8 + (i % 3) * 30}%;width:26%;top:${10 + Math.floor(i / 3) * 26}px;height:20px"></i>`).join(''),
+    order: `<i style="left:6px;width:56%;top:8px;height:46px"></i><i style="right:6px;width:30%;top:8px;height:34px"></i><i class="g" style="right:6px;width:30%;top:46px;height:8px"></i>`,
+    payment: `<i style="left:30%;right:30%;top:10px;height:10px"></i><i style="left:12%;width:22%;top:26px;height:12px"></i><i style="left:39%;width:22%;top:26px;height:12px"></i><i style="left:66%;width:22%;top:26px;height:12px"></i><i class="g" style="left:12%;right:12%;top:44px;height:9px"></i>`,
+    receipt: `<i class="g" style="left:44%;width:12%;top:8px;height:14px;border-radius:50%"></i><i style="left:30%;right:30%;top:28px;height:7px"></i><i style="left:20%;right:20%;top:40px;height:7px"></i><i class="g" style="left:20%;right:20%;top:51px;height:7px"></i>`,
+  };
+  return `<div class="thumb">${layouts[p.id] || `<i style="left:8px;right:8px;top:10px;height:8px"></i><i style="left:8px;right:40%;top:24px;height:8px"></i><i style="left:8px;right:20%;top:38px;height:8px"></i>`}</div>`;
+}
+const openNotes = id => state.notes.filter(n => n.page === id && n.status !== 'done').length;
+function renderNodes() {
+  $('#nodeLayer').innerHTML = state.pages.map(p => {
+    const c = openNotes(p.id), sel = state.selected?.type === 'page' && state.selected.id === p.id;
+    const here = apps.web.screen === p.id;
+    return `<div class="node ${p.status} ${sel ? 'sel' : ''} ${here ? 'here' : ''}" data-id="${p.id}" style="left:${p.x}px;top:${p.y}px">
+      <div class="node-head"><span class="sdot"></span>${esc(p.name)}${c ? `<span class="nbadge" title="open notes">${c}</span>` : ''}</div>
+      <div class="node-route">${esc(p.route)}</div>${thumbHTML(p)}
+      <span class="port in"></span><span class="port out" title="Drag to another page to connect"></span></div>`;
+  }).join('');
+}
+function markHere() { $$('.node').forEach(n => n.classList.toggle('here', n.dataset.id === apps.web.screen)); }
+function edgeGeom(e) {
+  const a = page(e.from), b = page(e.to);
+  if (!a || !b) return null;
+  let x1 = a.x + NW, y1 = a.y + NH / 2, x2 = b.x, y2 = b.y + NH / 2, d;
+  if (x2 > x1 + 30) {
+    const dx = Math.max(50, (x2 - x1) / 2);
+    d = [x1, y1, x1 + dx, y1, x2 - dx, y2, x2, y2];
+  } else {                                   // backwards link: loop under the cards
+    x1 = a.x + NW / 2 + 20; y1 = a.y + NH; x2 = b.x + NW / 2 + 20; y2 = b.y + NH;
+    const low = Math.max(y1, y2) + 90;
+    d = [x1, y1, x1, low, x2, low, x2, y2];
+  }
+  const mid = [(d[0] + 3 * d[2] + 3 * d[4] + d[6]) / 8, (d[1] + 3 * d[3] + 3 * d[5] + d[7]) / 8];
+  return { path: `M${d[0]},${d[1]} C${d[2]},${d[3]} ${d[4]},${d[5]} ${d[6]},${d[7]}`, mid };
+}
+function renderEdges() {
+  let paths = '', labels = '';
+  for (const e of state.edges) {
+    const g = edgeGeom(e); if (!g) continue;
+    const sel = state.selected?.type === 'edge' && state.selected.id === e.id;
+    const flash = e.flash && Date.now() - e.flash < 1200;
+    const cls = [e.pending ? 'pending' : '', e.planned ? 'planned' : '', sel ? 'sel' : '', flash ? 'flash' : ''].join(' ');
+    paths += `<path class="edge ${cls}" d="${g.path}" marker-end="url(#${e.pending ? 'arP' : 'ar'})"/>`;
+    labels += `<div class="elabel ${e.pending ? 'pending' : ''} ${sel ? 'sel' : ''}" data-edge="${e.id}" style="left:${g.mid[0]}px;top:${g.mid[1]}px">${esc(e.label)}</div>`;
+  }
+  $('#edgeG').innerHTML = paths; $('#labelLayer').innerHTML = labels;
+}
+function renderSide() {
+  const s = state.selected, el = $('#side');
+  if (s?.type === 'page' && page(s.id)) {
+    const p = page(s.id);
+    const out = state.edges.filter(e => e.from === p.id), inc = state.edges.filter(e => e.to === p.id);
+    const notes = state.notes.filter(n => n.page === p.id);
+    const fileHint = `src/screens/${p.src}.tsx`;
+    el.innerHTML = `
+      <h3>${esc(p.name)}</h3><div class="sub">${p.status === 'planned' ? 'Planned page: not in the code yet' : p.status === 'found' ? 'Found in your router' : 'Built · ' + fileHint}</div>
+      <label class="field"><span>Name</span><input data-pf="name" value="${esc(p.name)}"></label>
+      <label class="field"><span>Route</span><input data-pf="route" class="mono" value="${esc(p.route)}"></label>
+      <label class="field"><span>Status</span><select data-pf="status"><option value="built">Built</option><option value="planned">Planned</option><option value="found">Found in code</option></select></label>
+      <label class="field"><span>What this page is for</span><textarea data-pf="desc" placeholder="e.g. Shows all tables. Busy tables are outlined in green.">${esc(p.desc || '')}</textarea></label>
+      <div class="sec"><div class="label">Leads to (${out.length})</div>${out.map(e => `<div class="linkrow"><span>→</span><span class="grow"><b>${esc(pageName(e.to))}</b> <span class="mono">· ${esc(e.label)}</span></span>${e.pending ? '<span class="pill queued">to build</span>' : ''}</div>`).join('') || '<div class="sub">No links yet. Drag from the ● on the card.</div>'}</div>
+      <div class="sec"><div class="label">Comes from (${inc.length})</div>${inc.map(e => `<div class="linkrow"><span>←</span><span class="grow"><b>${esc(pageName(e.from))}</b> <span class="mono">· ${esc(e.label)}</span></span></div>`).join('') || '<div class="sub">Nothing links here yet.</div>'}</div>
+      <div class="sec"><div class="label">Notes (${notes.length})</div>${notes.map(n => `<div class="linkrow"><span class="nid">#${n.id}</span><span class="grow">${esc(n.text)}</span><span class="pill ${n.status}">${n.status === 'needs' ? 'ask' : n.status}</span></div>`).join('') || '<div class="sub">No notes for this page.</div>'}
+        <label class="field" style="margin-top:12px"><span>New note for the whole page</span><textarea id="pageNote" placeholder="${p.status === 'planned' ? 'Build this page: list every setting…' : 'What should change on this page?'}"></textarea></label>
+        <button class="btn primary sm" id="pageNoteBtn">Add to queue</button>
+      </div>
+      <div class="sec"><button class="btn sm ghost danger" id="delPage">Delete page from flow</button></div>`;
+    el.querySelector('[data-pf=status]').value = p.status;
+    el.querySelectorAll('[data-pf]').forEach(inp => inp.addEventListener('input', () => { p[inp.dataset.pf] = inp.value;
+      if (inp.dataset.pf !== 'desc') { renderNodes(); renderEdges(); } }));
+    el.querySelector('[data-pf=status]').addEventListener('change', () => renderFlow());
+    $('#pageNoteBtn').onclick = () => {
+      const txt = $('#pageNote').value;
+      submitNote({ text: txt, comp: 'Page', src: p.status === 'planned' ? `new page ${p.route}` : fileHint, page: p.id, platform: 'web' });
+    };
+    $('#delPage').onclick = () => { state.pages = state.pages.filter(x => x !== p);
+      state.edges = state.edges.filter(e => e.from !== p.id && e.to !== p.id); state.selected = null; renderFlow(); toast(`Removed ${p.name} from the flow`); };
+    return;
+  }
+  if (s?.type === 'edge') {
+    const e = state.edges.find(x => x.id === s.id);
+    if (e) {
+      el.innerHTML = `
+        <h3>${esc(pageName(e.from))} → ${esc(pageName(e.to))}</h3><div class="sub">${e.pending ? 'Waiting for the worker to build it' : e.planned ? 'Planned link' : e.recorded ? 'Recorded while you navigated' : 'Link'}</div>
+        <label class="field"><span>Trigger</span><input id="edgeLbl" value="${esc(e.label)}"></label>
+        <label class="field"><span>What should happen</span><textarea id="edgeDesc" placeholder="e.g. Only if the order is paid. Otherwise show an error.">${esc(e.desc || '')}</textarea></label>
+        <div style="display:flex;gap:8px"><button class="btn primary sm" id="edgeBuild">Send to worker</button><button class="btn sm ghost danger" id="edgeDel">Delete link</button></div>`;
+      $('#edgeLbl').oninput = ev => { e.label = ev.target.value; renderEdges(); };
+      $('#edgeDesc').oninput = ev => { e.desc = ev.target.value; };
+      $('#edgeBuild').onclick = () => { e.pending = true;
+        submitNote({ text: `Make "${e.label}" on ${pageName(e.from)} go to ${pageName(e.to)}${e.desc ? '. ' + e.desc : ''}`, comp: 'FlowLink', src: '.tapnote/flow.json', page: e.from, platform: 'web', linkTo: e.to }); };
+      $('#edgeDel').onclick = () => { state.edges = state.edges.filter(x => x !== e); state.selected = null; renderFlow(); };
+      return;
+    }
+  }
+  const planned = state.pages.filter(p => p.status === 'planned').length, pend = state.edges.filter(e => e.pending).length;
+  el.innerHTML = `
+    <h3>Flow map</h3><div class="sub">Every page in your app and how users move between them.</div>
+    <div class="stats"><div class="stat"><b>${state.pages.length}</b><span>pages</span></div><div class="stat"><b>${state.edges.length}</b><span>links</span></div><div class="stat"><b>${planned + pend}</b><span>to build</span></div></div>
+    <div class="label">Legend</div>
+    <div class="legend">
+      <div><span class="sdot"></span>Built page</div>
+      <div><span class="sdot" style="background:var(--blue)"></span>Found in your router</div>
+      <div><span class="sdot" style="background:var(--dim)"></span>Planned page (dashed)</div>
+      <div><span class="lg-line"></span>Working link</div>
+      <div><span class="lg-line p"></span>Link the worker still has to build</div>
+      <div><span class="lg-line pl"></span>Planned link</div>
+      <div><span class="nbadge" style="margin:0">2</span>Open notes on that page</div>
+      <div><span class="sdot" style="box-shadow:0 0 0 3px rgba(61,214,140,.35)"></span>The page your app is on now</div>
+    </div>
+    <div class="tip"><b>Tips</b><br>Drag from the ● on a card to another card to connect them.<br>Click a card or a link label to describe what should happen.<br>With recording on, every page you open in the Live app adds its link here.</div>`;
+}
+function renderFlow() { renderNodes(); renderEdges(); renderSide(); }
+
+/* flow interactions */
+let drag = null, connect = null;
+const fi = $('#flowInner');
+fi.addEventListener('mousedown', e => {
+  const lbl = e.target.closest('.elabel');
+  if (lbl) { state.selected = { type: 'edge', id: lbl.dataset.edge }; renderFlow(); return; }
+  const port = e.target.closest('.port.out'), node = e.target.closest('.node');
+  if (port) { connect = { from: node.dataset.id }; e.preventDefault(); return; }
+  if (node) { const p = page(node.dataset.id); drag = { id: p.id, sx: e.clientX, sy: e.clientY, ox: p.x, oy: p.y, moved: false, el: node }; e.preventDefault(); return; }
+  if (state.selected) { state.selected = null; renderFlow(); }
+});
+window.addEventListener('mousemove', e => {
+  if (drag) {
+    const p = page(drag.id), dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if (Math.abs(dx) + Math.abs(dy) > 3) drag.moved = true;
+    p.x = Math.max(10, Math.min(1500 - NW - 10, drag.ox + dx)); p.y = Math.max(10, Math.min(820 - NH - 10, drag.oy + dy));
+    drag.el.style.left = p.x + 'px'; drag.el.style.top = p.y + 'px'; renderEdges();
+  }
+  if (connect) {
+    const r = fi.getBoundingClientRect(), a = page(connect.from);
+    const x1 = a.x + NW, y1 = a.y + NH / 2, x2 = e.clientX - r.left, y2 = e.clientY - r.top;
+    $('#tmpEdge').setAttribute('d', `M${x1},${y1} C${x1 + 60},${y1} ${x2 - 60},${y2} ${x2},${y2}`);
+  }
+});
+window.addEventListener('mouseup', e => {
+  if (drag) { if (!drag.moved) { state.selected = { type: 'page', id: drag.id }; renderFlow(); } drag = null; }
+  if (connect) {
+    $('#tmpEdge').setAttribute('d', '');
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.node');
+    if (t && t.dataset.id !== connect.from) openEdgePop(connect.from, t.dataset.id, e.clientX, e.clientY);
+    connect = null;
+  }
+});
+let edgeCtx = null;
+function openEdgePop(from, to, x, y) {
+  edgeCtx = { from, to };
+  $('#edgePopTitle').textContent = `New link: ${pageName(from)} → ${pageName(to)}`;
+  $('#edgeLabel').value = '';
+  $('#edgeTask').checked = page(to).status === 'planned' || page(from).status !== 'planned';
+  const p = $('#edgePop'); p.classList.add('on');
+  p.style.left = Math.min(x + 10, innerWidth - 342) + 'px'; p.style.top = Math.min(y + 10, innerHeight - p.offsetHeight - 12) + 'px';
+  setTimeout(() => $('#edgeLabel').focus(), 0);
+}
+function closeEdgePop() { $('#edgePop').classList.remove('on'); edgeCtx = null; }
+$('#edgePop').addEventListener('click', e => {
+  const act = e.target.closest('[data-act]')?.dataset.act;
+  if (act === 'cancel') closeEdgePop();
+  if (act === 'create') {
+    const { from, to } = edgeCtx, label = $('#edgeLabel').value.trim() || 'tap …', task = $('#edgeTask').checked;
+    const ed = { id: 'e' + state.nextEdge++, from, to, label, pending: task };
+    state.edges.push(ed); closeEdgePop(); state.selected = { type: 'edge', id: ed.id };
+    if (task) submitNote({ text: `Make "${label}" on ${pageName(from)} go to ${pageName(to)}`, comp: 'FlowLink', src: '.tapnote/flow.json', page: from, platform: 'web', linkTo: to });
+    else { toast('Link added to flow.json'); renderFlow(); }
+  }
+});
+$('#edgeLabel').addEventListener('keydown', e => { if (e.key === 'Enter') $('#edgePop [data-act=create]').click(); if (e.key === 'Escape') closeEdgePop(); });
+
+$('#scanBtn').onclick = () => {
+  const found = [{ id: 'reports', name: 'Reports', route: '/reports', src: 'Reports', status: 'found', x: 860, y: 450 },
+                 { id: 'kitchen', name: 'Kitchen', route: '/kitchen', src: 'Kitchen', status: 'found', x: 1140, y: 520 }]
+    .filter(f => !page(f.id));
+  state.pages.push(...found);
+  toast(found.length ? `Scanned src/router.tsx: ${found.length} routes not on the map yet` : 'Scanned src/router.tsx: the map already has every route');
+  renderFlow();
+};
+$('#addPageBtn').onclick = () => {
+  const n = state.pages.filter(p => p.id.startsWith('new')).length + 1, id = 'new' + n;
+  const w = $('#canvasWrap');
+  state.pages.push({ id, name: 'New page ' + n, route: '/new-page-' + n, src: 'NewPage' + n, status: 'planned',
+    x: Math.round(w.scrollLeft + w.clientWidth / 2 - NW / 2), y: Math.round(w.scrollTop + w.clientHeight / 2 - NH / 2) });
+  state.selected = { type: 'page', id }; renderFlow();
+};
+$('#exportBtn').onclick = () => {
+  const id = s => s.replace(/[^a-z0-9]/gi, '');
+  const txt = 'flowchart LR\n' + state.pages.map(p => `  ${id(p.id)}["${p.name}<br/>${p.route}"]${p.status === 'planned' ? ':::planned' : ''}`).join('\n') + '\n' +
+    state.edges.map(e => `  ${id(e.from)} ${e.pending || e.planned ? '-.->' : '-->'}|${e.label.replace(/\|/g, '/')}| ${id(e.to)}`).join('\n') +
+    '\n  classDef planned stroke-dasharray: 5 5';
+  $('#modalTitle').textContent = 'flow.json as Mermaid (paste into SPEC.md or a GitHub README)';
+  $('#modalPre').textContent = txt; $('#modalBg').classList.add('on');
+};
+$('#modalClose').onclick = () => $('#modalBg').classList.remove('on');
+$('#modalCopy').onclick = async () => { try { await navigator.clipboard.writeText($('#modalPre').textContent); toast('Copied'); } catch { toast('Select the text and copy it'); } };
+
+/* ---------------- top-level ui ---------------- */
+$$('.tab').forEach(t => t.onclick = () => {
+  $$('.tab').forEach(x => x.classList.toggle('on', x === t));
+  $$('.view').forEach(v => v.classList.toggle('on', v.id === 'v-' + t.dataset.view));
+  closePop(); closeEdgePop();
+  if (t.dataset.view === 'flow') renderFlow();
+  if (t.dataset.view === 'inbox') { renderInbox(); const el = $('#term'); el.scrollTop = el.scrollHeight; }
+});
+function setRecording(on) { state.recording = on; ['#recSwitch', '#recSwitch2'].forEach(s => $(s).classList.toggle('on', on)); }
+$('#recSwitch').onclick = () => setRecording(!state.recording);
+$('#recSwitch2').onclick = () => setRecording(!state.recording);
+$('#autoSwitch').onclick = () => { state.autoNext = !state.autoNext; $('#autoSwitch').classList.toggle('on', state.autoNext);
+  term(`# auto-run next ${state.autoNext ? 'on' : 'off'}`, 'sys'); };
+$('#runNext').onclick = () => {
+  if (state.notes.some(n => n.status === 'running')) return toast('The worker is already on a note');
+  const n = state.notes.find(x => x.status === 'queued'); if (!n) return toast('The queue is empty');
+  startNote(n); renderInbox();
+};
+$('#worker').onchange = e => {
+  state.worker = e.target.value; $('#termTitle').textContent = state.worker;
+  term(`\n# worker switched to ${state.worker} · new notes go to ${state.worker === 'Codex' ? '`codex`' : state.worker === 'Gemini CLI' ? '`gemini`' : '`claude`'} over MCP`, 'sys');
+  renderInbox();
+};
+function toast(msg) {
+  const t = document.createElement('div'); t.className = 'toast'; t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+function renderAll() { renderInbox(); renderBadges(); renderFlow(); }
+window.addEventListener('resize', closePop);
+window.addEventListener('keydown', e => { if (e.key === 'Escape') { closePop(); closeEdgePop(); closeSheet(); setPick(false); $('#modalBg').classList.remove('on'); } });
+
+/* ---------------- boot ---------------- */
+seedNotes();
+state.term = [
+  { t: '$ claude', c: 'user' },
+  { t: '  tapnote MCP server connected · 6 tools (next_note, get_flow, ask, complete, add_link, list_notes)', c: 'sys' },
+  { t: '> Work through the tapnote queue. Take the next note when one is done.', c: 'user' },
+  { t: '\n# Claude Code picked up note #8', c: 'sys' }, { t: '✓ tapnote.complete(#8)', c: 'ok' },
+  { t: '\n# Claude Code picked up note #9', c: 'sys' }, { t: '✓ tapnote.complete(#9)', c: 'ok' },
+  { t: '\n# Claude Code picked up note #10', c: 'sys' }, { t: '? tapnote.ask(#10)  →  waiting for your answer, moving on to the next note', c: 'ask' },
+  { t: '\n# Claude Code picked up note #11', c: 'sys' },
+  ...state.notes.find(n => n.id === 11).log,
+];
+mount('web'); mount('flutter');
+renderAll(); renderTerm();
+</script>
+</body>
+</html>
