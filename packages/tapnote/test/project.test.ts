@@ -1,0 +1,29 @@
+import { createServer, type Server } from 'node:net';
+import { afterEach, describe, expect, it } from 'vitest';
+import { ProjectRunner } from '../src/daemon/project.js';
+
+describe('temporary preview origin', () => {
+  let blocker: Server | undefined;
+  afterEach(() => new Promise<void>((done) => (blocker ? blocker.close(() => done()) : done())));
+
+  const runner = () => new ProjectRunner(process.cwd(), 'a1b2'.padEnd(64, '0'), () => false);
+
+  it('uses the stable port when it is free', async () => {
+    const project = runner();
+    expect(await project.temporaryOrigin(4711)).toBe(project.candidate());
+  });
+
+  it('moves to the next port when the stable one cannot be used', async () => {
+    const project = runner();
+    const taken = Number(new URL(project.candidate()).port);
+    blocker = createServer();
+    await new Promise<void>((done) => blocker?.listen(taken, '127.0.0.1', done));
+    expect(await project.temporaryOrigin(4711)).toBe(project.candidate(1));
+  });
+
+  it('never picks the daemon port', async () => {
+    const project = runner();
+    const daemonPort = Number(new URL(project.candidate()).port);
+    expect(await project.temporaryOrigin(daemonPort)).toBe(project.candidate(1));
+  });
+});

@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- `tapnote autorun on|off`: every `tapnote` start launches the project's dev server, opens Live App with the running app and adds routes found in the code to Flow. Saved per project in the user profile, never in the repository. `--no-run-project` skips it once.
+- The terminal reports when a launched app is ready, or why it stopped.
+- `BROWSER=none` prints the dashboard link instead of opening a browser.
+
+### Fixed
+
+- Run project failed with "Preview port in use" on Windows when the project's temporary preview port fell inside a range reserved by Hyper-V or WSL. tapnote now moves on to the next free port.
+- A failed `--run-project` launch no longer stops the daemon.
+
 ## [0.1.0] - 2026-12-16
 
 First public release.

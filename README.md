@@ -69,6 +69,14 @@ npx tapnote        # the tapnote daemon
 claude             # then say: "work through the tapnote queue"
 ```
 
+Or let tapnote start your app for you. Turn on **autorun** once per project:
+
+```bash
+npx tapnote autorun on   # Flutter, Vite or Next.js apps
+```
+
+From then on, `npx tapnote` starts your dev server, opens **Live app** in your browser with the running app inside, and adds the pages it finds in your routes to **Flow**. The terminal tells you when the app is ready, or why it stopped. Skip it once with `npx tapnote --no-run-project`, or turn it off with `npx tapnote autorun off`. The setting is saved in your user profile, not in the project, because it runs the project's dev script: a repository you clone can never turn it on for you. Set `BROWSER=none` to print the link instead of opening a tab.
+
 **4. Leave notes**
 
 Open the **Inbox** in your browser with `npx tapnote open` (or click the Inbox link that `npx tapnote` prints). It shows every note live: what is queued, what the agent is doing right now, questions waiting for you and what changed. You can add notes, answer questions, reorder, retry and delete there.
@@ -210,7 +218,8 @@ The note prompt is written to the worker's standard input.
 | Command | What it does |
 |---|---|
 | `tapnote init` | Set up `.tapnote/` in this project |
-| `tapnote` / `tapnote start [--port] [--open] [--lan]` | Start the daemon (`--open` opens the Inbox, `--lan` lets paired phones on your Wi-Fi connect) |
+| `tapnote` / `tapnote start [--port] [--open] [--lan] [--[no-]run-project]` | Start the daemon (`--open` opens the Inbox, `--lan` lets paired phones on your Wi-Fi connect, `--run-project` starts your app and opens Live App once) |
+| `tapnote autorun [on\|off]` | Start your app, open Live App and scan routes into Flow every time `tapnote` starts in this project |
 | `tapnote open` | Open the Inbox in your browser |
 | `tapnote mcp` | MCP server over stdio, for agents |
 | `tapnote run [--worker] [--once] [--quiet]` | Work through the queue in the background |

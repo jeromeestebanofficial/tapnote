@@ -56,8 +56,22 @@ export class ProjectRunner {
   ) {}
   // Only grant a temporary origin to a server launched here for a fresh project.
   temporary = '';
-  candidate() {
-    return `http://127.0.0.1:${51000 + (Number.parseInt(this.key.slice(0, 4), 16) % 10000)}`;
+  /** This project's stable temporary origin, or the `offset`-th one after it (51000-60999). */
+  candidate(offset = 0) {
+    const base = Number.parseInt(this.key.slice(0, 4), 16) % 10000;
+    return `http://127.0.0.1:${51000 + ((base + offset) % 10000)}`;
+  }
+  /**
+   * The first temporary origin that can actually be listened on, starting from the stable one.
+   * Windows reserves whole port ranges for Hyper-V and WSL, where listening fails although no
+   * process holds the port, so a single fixed port would never start for some projects.
+   */
+  async temporaryOrigin(daemonPort: number) {
+    for (let offset = 0; offset < 200; offset++) {
+      const origin = this.candidate(offset);
+      if (Number(new URL(origin).port) !== daemonPort && (await free(new URL(origin)))) return origin;
+    }
+    return this.candidate();
   }
   status() {
     return {
@@ -87,7 +101,7 @@ export class ProjectRunner {
         ? origins.find(
             (o) => /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(o) && Number(new URL(o).port) >= 1024,
           )
-        : this.candidate();
+        : await this.temporaryOrigin(port);
       if (!origin || Number(new URL(origin).port) === port)
         throw new TapnoteError('INVALID', 'Choose a local HTTP dev port in allowedOrigins.');
       const url = new URL(origin);

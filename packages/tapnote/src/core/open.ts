@@ -1,7 +1,11 @@
 import { spawn } from 'node:child_process';
 
-/** Opens a URL in the default browser. Resolves false if no opener could be started. */
+/**
+ * Opens a URL in the default browser. Resolves false if no opener could be started, or when
+ * `BROWSER=none` is set (headless machines, CI), so the caller can print the link instead.
+ */
 export function openInBrowser(url: string): Promise<boolean> {
+  if (process.env.BROWSER?.toLowerCase() === 'none') return Promise.resolve(false);
   // rundll32 passes the URL as is; `start` in cmd would need extra quoting for "&" and "#".
   const [command, args] =
     process.platform === 'win32'

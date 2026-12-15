@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
 import { Command, InvalidArgumentError, Option } from 'commander';
 import pc from 'picocolors';
+import { readAutorun, setAutorun } from './core/autorun.js';
 import { MCP_COMMAND, TAPNOTE } from './core/command.js';
 import { loadConfig, readFlow, resolveWorker, writeFlow } from './core/config.js';
 import { readDevices, saveDevices } from './core/devices.js';
@@ -15,6 +16,7 @@ import { addFoundPages, type FoundRoute, scanRoutes } from './core/scan.js';
 import { NOTE_STATUSES, type Note, type NoteStatus } from './core/schema.js';
 import { formatSource, parseSource } from './core/source.js';
 import { TapnoteClient } from './daemon/client.js';
+import { detectApp } from './daemon/project.js';
 import { startDaemon } from './daemon/server.js';
 import { initProject } from './init/init.js';
 import { runMcpStdio } from './mcp/server.js';
@@ -75,9 +77,7 @@ program
       `\n  Detected: ${frameworks.length ? frameworks.join(', ') : pc.dim('no known framework')}${platforms.length ? pc.dim(` (${platforms.join(', ')})`) : ''}`,
     );
     console.log(
-      pc.dim(
-        '  App adapters (right-click in your app) arrive in the next release. Until then, add notes with `tapnote add`.',
-      ),
+      pc.dim('  Point at elements in your app with @tapnote/web, @tapnote/react-native or tapnote_flutter.'),
     );
     console.log(`
 ${pc.bold('Next steps')}
@@ -85,6 +85,8 @@ ${pc.bold('Next steps')}
   2. Connect your AI agent:    ${pc.cyan(`claude mcp add tapnote -- ${MCP_COMMAND}`)}
                                ${pc.cyan(`codex mcp add tapnote -- ${MCP_COMMAND}`)}
   3. Tell the agent:           ${pc.cyan('"work through the tapnote queue"')}
+
+  Optional: ${pc.cyan(`${TAPNOTE} autorun on`)} starts your app and opens Live App with every ${pc.cyan(TAPNOTE)}.
 `);
   });
 
@@ -97,8 +99,10 @@ program
   .option('-o, --open', 'open the Inbox in your browser')
   .option('--lan', 'also listen on your local network, so paired phones on the same Wi-Fi can send notes')
   .option('--run-project', 'launch this trusted web project and open Live App')
+  .option('--no-run-project', `don't launch the project this time, even with ${TAPNOTE} autorun on`)
   .action(async (opts: { port?: number; open?: boolean; lan?: boolean; runProject?: boolean }) => {
     const projectRoot = root();
+    const runProject = opts.runProject ?? (await readAutorun(projectRoot));
     const daemon = await startDaemon({ root: projectRoot, version: VERSION, port: opts.port, lan: opts.lan });
     const { queue } = daemon;
     for (const warning of queue.warnings) console.warn(pc.yellow(`! ${warning}`));
@@ -121,9 +125,29 @@ ${pc.bold('tapnote')} ${pc.dim(VERSION)}  ${pc.cyan(basename(projectRoot))}
 
   ${pc.dim('Press Ctrl+C to stop.')}
 `);
-    if (opts.runProject) await launchProject(daemon.url, daemon.token);
-    if (opts.open || opts.runProject)
-      await openInBrowser(inboxUrl(daemon.url, daemon.token) + (opts.runProject ? '&live=1' : ''));
+    let live = false;
+    if (runProject) {
+      try {
+        const started = await projectAction(daemon.url, daemon.token, 'start');
+        if (started.state === 'error') throw new Error(`Could not start the project: ${started.error}`);
+        console.log(`${pc.cyan('…')} Starting ${started.kind ?? 'the project'}. Opening Live App.`);
+        live = true;
+        void reportWhenReady(daemon.url, daemon.token);
+        // Put the project's pages on the Flow map too. Only new routes are added; nothing is changed.
+        const scan = await new TapnoteClient(daemon.url, daemon.token).scanFlow().catch(() => undefined);
+        if (scan?.added.length)
+          console.log(
+            `${pc.green('✓')} Flow: added ${scan.added.length} page${scan.added.length === 1 ? '' : 's'} found in your routes.`,
+          );
+      } catch (error) {
+        // The daemon is already serving: say why the app did not start, but keep running.
+        console.warn(pc.yellow(`! ${error instanceof Error ? error.message : String(error)}`));
+      }
+    }
+    if (opts.open || runProject) {
+      const url = inboxUrl(daemon.url, daemon.token) + (live ? '&live=1' : '');
+      if (!(await openInBrowser(url))) console.log(`Open this link in your browser:\n  ${pc.cyan(url)}`);
+    }
 
     const seen = new Map(queue.list().map((n) => [n.id, n.status]));
     queue.subscribe((event) => {
@@ -263,7 +287,15 @@ program
     },
   );
 
-async function launchProject(url: string, token: string) {
+interface ProjectStatus {
+  state?: string;
+  kind?: string;
+  origin?: string;
+  error?: string;
+}
+
+/** Asks the running daemon to start the project's dev server, or (no action) for its status. */
+async function projectAction(url: string, token: string, action?: 'start'): Promise<ProjectStatus> {
   const response = await fetch(`${url}/api/studio/project`, {
     method: 'POST',
     headers: {
@@ -272,10 +304,71 @@ async function launchProject(url: string, token: string) {
       'sec-fetch-site': 'same-origin',
       'content-type': 'application/json',
     },
-    body: JSON.stringify({ action: 'start' }),
+    body: JSON.stringify(action ? { action } : {}),
   });
-  if (!response.ok) throw new Error('Could not start project. Restart the Tapnote daemon and try again.');
+  const body = (await response.json().catch(() => ({}))) as Omit<ProjectStatus, 'error'> & {
+    error?: { message?: string } | string;
+  };
+  if (!response.ok) {
+    const reason = typeof body.error === 'string' ? body.error : body.error?.message;
+    throw new Error(
+      `Could not start the project${reason ? `: ${reason}` : '. Restart tapnote and try again.'}`,
+    );
+  }
+  return body as ProjectStatus;
 }
+
+/** Prints one line when the launched dev server is up or has failed. Flutter builds can take minutes. */
+async function reportWhenReady(url: string, token: string, timeoutMs = 10 * 60_000) {
+  const until = Date.now() + timeoutMs;
+  while (Date.now() < until) {
+    await new Promise((resolve) => setTimeout(resolve, 1000).unref());
+    const status = await projectAction(url, token).catch(() => undefined);
+    if (!status) return; // daemon stopping
+    if (status.state === 'ready' || status.state === 'external') {
+      console.log(`${pc.green('✓')} ${status.kind ?? 'App'} is running at ${pc.cyan(status.origin ?? '')}`);
+      return;
+    }
+    if (status.state === 'error') {
+      console.warn(pc.yellow(`! The app stopped: ${status.error}`));
+      return;
+    }
+  }
+}
+program
+  .command('autorun')
+  .description('start your app and open Live App every time you run tapnote in this project')
+  .argument('[state]', 'on or off (omit to show the current setting)')
+  .action(async (state?: string) => {
+    const projectRoot = root();
+    if (state === undefined) {
+      const on = await readAutorun(projectRoot);
+      console.log(
+        on
+          ? `Autorun is ${pc.green('on')}: ${TAPNOTE} starts your app and opens Live App. Turn it off with ${pc.cyan(`${TAPNOTE} autorun off`)}.`
+          : `Autorun is ${pc.dim('off')}. Turn it on with ${pc.cyan(`${TAPNOTE} autorun on`)}.`,
+      );
+      return;
+    }
+    if (state !== 'on' && state !== 'off') throw new TapnoteError('INVALID', 'Use "on" or "off".');
+    if (state === 'off') {
+      await setAutorun(projectRoot, false);
+      console.log(`${pc.green('✓')} Autorun is off. ${TAPNOTE} only starts the daemon.`);
+      return;
+    }
+    const app = await detectApp(projectRoot);
+    if (!app)
+      throw new TapnoteError(
+        'INVALID',
+        'No Flutter, Vite or Next.js app found in the project, app, web or frontend folder, so there is nothing to run.',
+      );
+    await setAutorun(projectRoot, true);
+    console.log(`${pc.green('✓')} Autorun is on for ${pc.cyan(basename(projectRoot))} (${app.kind}).
+  Every ${pc.cyan(TAPNOTE)} now starts the app and opens Live App in your browser.
+  This runs the project's dev script, so only use it for projects you trust.
+  Skip it once with ${pc.cyan(`${TAPNOTE} --no-run-project`)}; turn it off with ${pc.cyan(`${TAPNOTE} autorun off`)}.`);
+  });
+
 program
   .command('open')
   .description('open the Inbox in your browser')
@@ -283,8 +376,14 @@ program
   .action(async (opts: { runProject?: boolean }) => {
     const client = await connect();
     const info = (await readJson(tapnotePaths(root()).runtime)) as { token: string };
-    if (opts.runProject) await launchProject(client.url, info.token);
-    const url = inboxUrl(client.url, info.token) + (opts.runProject ? '&live=1' : '');
+    let live = false;
+    if (opts.runProject) {
+      const started = await projectAction(client.url, info.token, 'start');
+      if (started.state === 'error')
+        console.warn(pc.yellow(`! Could not start the project: ${started.error}`));
+      else live = true;
+    }
+    const url = inboxUrl(client.url, info.token) + (live ? '&live=1' : '');
     if (await openInBrowser(url)) console.log(`${pc.green('✓')} Opened the Inbox in your browser.`);
     else console.log(`Open this link in your browser:\n  ${pc.cyan(url)}`);
   });
