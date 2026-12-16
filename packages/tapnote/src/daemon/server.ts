@@ -260,6 +260,9 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
           .update(JSON.stringify([page.id, page.route]))
           .digest('hex');
         const file = join(paths.shotsDir, 'flow', `${key}.json`);
+        // A passive viewport has different dimensions from the scan that measured these pins.
+        if ('path' in body && flow.links.some((link) => link.from === page.id && link.scanned && link.anchor))
+          return {};
         if (body.image === null) await rm(file, { force: true });
         else if (body.image) await writeJson(file, body.image);
         else return { image: image.optional().parse(await readJson(file)) };

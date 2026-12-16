@@ -65,15 +65,21 @@ export function mergeScan(flow: Flow, input: z.infer<typeof ScanMap>) {
     const from = byRoute.get(routeKey(capture.route));
     if (!from) continue;
     const seen = new Set<string>();
+    const controls = new Set<string>();
     for (const pin of capture.links) {
       const to = byRoute.get(routeKey(pin.route)) ?? pageForPath({ ...flow, pages }, pin.route)?.id;
       if (!to || to === from) continue;
       const trigger = `tap ${pin.label}`;
-      const index = links.findIndex((l) => l.from === from && l.to === to && l.trigger === trigger);
+      // Repeated cards can all say "View" and point at the same route template.
+      const control = JSON.stringify([to, trigger, pin.anchor.x, pin.anchor.y]);
+      if (controls.has(control)) continue;
+      controls.add(control);
+      const index = links.findIndex(
+        (l) => l.from === from && l.to === to && l.trigger === trigger && !seen.has(l.id),
+      );
       const old = links[index];
       if (old && !old.scanned) continue;
       const id = old?.id ?? uniqueId(`${from}-to-${to}`, ids);
-      if (seen.has(id)) continue;
       seen.add(id);
       ids.add(id);
       const link: Link = {

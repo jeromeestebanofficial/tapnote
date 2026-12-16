@@ -22,6 +22,19 @@ const flow = (): Flow => ({
 });
 
 describe('preview scan', () => {
+  it('keeps distinct buttons with the same label on repeated cards across scans', () => {
+    const left = { route: '/order/42/', label: 'View', anchor: { x: 0.2, y: 0.7 } };
+    const right = { ...left, route: '/order/43/', anchor: { x: 0.8, y: 0.7 } };
+    const input = {
+      origin: 'http://localhost:3000',
+      routes: [],
+      captures: [{ route: '/', links: [left, right, left] }],
+    };
+    const result = mergeScan(flow(), input);
+    expect(result.wired).toBe(2);
+    expect(result.flow.links.slice(1).map((l) => l.anchor)).toEqual([left.anchor, right.anchor]);
+    expect(mergeScan(result.flow, input)).toEqual(result);
+  });
   it('updates measured pins without duplicating links or losing user edits on rescan', () => {
     const pin = { route: '/order/42', label: 'View', anchor: { x: 0.2, y: 0.6 }, shared: true };
     const input = {

@@ -652,6 +652,44 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
   };
 };
 
+function safeScanPath(path) {
+  return (
+    typeof path === 'string' &&
+    path.length <= 512 &&
+    /^\/(?!\/)[\w./-]*$/.test(path) &&
+    !/(?:^|\/)(?:\.\.?|logout|sign-out|signout|delete|unsubscribe|callback)(?:\/|$)/i.test(path)
+  );
+}
+
+// Mirror pageForPath's specificity so /orders/new is never a sample for /orders/:id.
+function scanPageForPath(pages, path) {
+  const parts = path.toLowerCase().split('/').filter(Boolean);
+  let best,
+    score = -1;
+  for (const page of pages) {
+    const pattern = page.route.toLowerCase().split('/').filter(Boolean);
+    let rank = 0,
+      i = 0;
+    for (const segment of pattern) {
+      if (segment.startsWith(':') && segment.endsWith('*')) {
+        i = parts.length;
+        break;
+      }
+      if (i === parts.length || (!segment.startsWith(':') && segment !== parts[i])) {
+        i = -1;
+        break;
+      }
+      rank += segment.startsWith(':') ? 1 : 10;
+      i++;
+    }
+    if (i === parts.length && rank > score) {
+      best = page;
+      score = rank;
+    }
+  }
+  return best;
+}
+
 // Use an isolated frame, never drive the interactive Live App or click its controls.
 window.scanFlow = async ({ origin, post, save, signal, progress }) => {
   const frame = document.createElement('iframe');
@@ -665,13 +703,18 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
     const url = new URL(path, origin);
     if (url.origin !== origin) throw new Error('Invalid preview route');
     url.searchParams.set('tapnote-flow-scan', '1');
+    frame.style.height = '900px';
     frame.src = url.href;
   }
-  function request(route, timeout = 8000) {
+  function request(route, timeout = 8000, resize = 0) {
     signal.throwIfAborted();
     return new Promise((resolve, reject) => {
       const id = crypto.randomUUID();
-      const send = () => frame.contentWindow?.postMessage({ type: 'tapnote:scan', id, route }, origin);
+      const send = () =>
+        frame.contentWindow?.postMessage(
+          { type: 'tapnote:scan', id, route, expanded: resize > 0, finalSize: resize >= 3 },
+          origin,
+        );
       function cleanup() {
         clearTimeout(timer);
         clearInterval(retry);
@@ -713,19 +756,21 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
     const routes = hello.web ? [] : hello.routes;
     if (!Array.isArray(routes) || routes.length > 250) throw new Error('Invalid scan route list');
     const result = await post('scan-map', { origin, routes, captures: [] });
-    const pages = result.flow.pages.filter((p) => p.route && p.status !== 'planned');
-    for (const [i, page] of pages.entries()) {
+    const routed = result.flow.pages.filter((p) => p.route);
+    const pages = routed.filter((p) => p.status !== 'planned');
+    // Visit literal routes first. Only use links rendered by the app as parameter samples.
+    const scheduled = new Map();
+    for (const page of pages) {
+      if (!hello.web || !page.route.includes(':')) scheduled.set(page, page.route);
+    }
+    for (const [page, path] of scheduled) {
       signal.throwIfAborted();
-      const path = page.route;
-      progress(`Capturing ${i + 1} of ${pages.length} · ${page.name}`);
+      progress(`Capturing ${captures.length + missed.length + 1} of ${pages.length} · ${page.name}`);
       if (!(await post('origins')).origins.includes(origin))
         throw new Error('Preview origin no longer allowed');
       if (hello.web) {
-        if (
-          !/^\/(?!\/)[\w./-]*$/.test(path) ||
-          /(?:^|\/)(logout|sign-out|signout|delete|unsubscribe|callback)(?:\/|$)/i.test(path)
-        ) {
-          missed.push(path);
+        if (!safeScanPath(path)) {
+          missed.push(page.route);
           continue;
         }
         load(path);
@@ -734,7 +779,18 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
         continue;
       }
       try {
-        const data = await request(path);
+        let data = await request(path, hello.web ? 20000 : 8000);
+        // Resizing can change the layout again. Bound retries for viewport-relative content.
+        for (let resize = 1; hello.web && resize <= 3 && Number.isInteger(data.height); resize++) {
+          // A scaled embedded document can see fewer CSS pixels than its parent allocated.
+          const current = frame.clientHeight;
+          const viewport = Number.isInteger(data.viewport) && data.viewport > 0 ? data.viewport : current;
+          const height = Math.min(3600, Math.ceil(current * (data.height / viewport)));
+          if (height < current || data.height > 3600) break;
+          frame.style.height = `${height}px`;
+          if (height === 3600 || height === current) resize = 3;
+          data = await request(path, 8000, resize);
+        }
         signal.throwIfAborted();
         if (!data.image || !Array.isArray(data.links) || data.error) throw new Error('No image');
         if (
@@ -748,12 +804,21 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
         await image.decode();
         signal.throwIfAborted();
         await save({ id: page.id, image: data.image, origin });
-        captures.push({ route: path, links: data.links, widgets: data.widgets });
+        captures.push({ route: page.route, links: data.links, widgets: data.widgets });
+        if (hello.web) {
+          for (const link of data.links) {
+            if (!safeScanPath(link?.route)) continue;
+            const target = scanPageForPath(routed, link.route);
+            if (!target || target.status === 'planned' || scheduled.has(target)) continue;
+            scheduled.set(target, link.route);
+          }
+        }
       } catch (_error) {
         signal.throwIfAborted();
-        missed.push(path);
+        missed.push(page.route);
       }
     }
+    for (const page of pages) if (!scheduled.has(page)) missed.push(page.route);
     signal.throwIfAborted();
     const { wired, inferred } = await post('scan-map', { origin, routes: [], captures });
     return { count: captures.length, total: pages.length, missed, wired, inferred };

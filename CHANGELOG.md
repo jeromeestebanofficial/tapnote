@@ -14,6 +14,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Flow Studio now follows real links to preview dynamic web routes, accepts trailing slashes and measures controls below the fold. Repeated buttons keep distinct pins, and parallel wires have separate labels.
+
 - Run project now shows why a dev server stopped instead of only "Dev server exited (1)". A second Next.js dev server for the same project is explained with the running server's address and PID, and how to use it.
 - On Windows, Run project did not notice a dev server already listening on all interfaces (0.0.0.0 or [::]) and started a second one. The port check now also tries to connect, so a configured origin that is already running is attached as external.
 - Run project failed with "Preview port in use" on Windows when the project's temporary preview port fell inside a range reserved by Hyper-V or WSL. tapnote now moves on to the next free port.

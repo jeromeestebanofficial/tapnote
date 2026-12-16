@@ -26,11 +26,23 @@ if (process.argv[1] === self) {
   let beat;
   daemon.queue.setPaused(true);
   const app = createServer((_req, res) => {
+    const url = new URL(_req.url, 'http://localhost');
+    if (url.pathname === '/receipt' && url.searchParams.has('tapnote-flow-scan')) {
+      res.writeHead(308, { Location: `/receipt/${url.search}` });
+      return res.end();
+    }
     res.setHeader('Content-Type', 'text/html');
     res.end(
       `<!doctype html><button id="buy" data-tapnote-source="src/App.tsx:5:3" style="position:absolute;top:200px;left:100px;width:160px;height:60px" onclick="history.pushState({},'', '/receipt')">Buy</button>
       <canvas style="position:absolute;top:300px;left:100px;width:160px;height:60px"></canvas>
       <a href="/receipt" style="position:absolute;left:120px;top:400px">See receipt</a>
+      ${
+        url.pathname === '/receipt/'
+          ? `<a href="http://[">Malformed</a>
+        <style>#detail{top:1000px}@media(min-height:1050px){#detail{top:1200px}}</style>
+        <button id="detail" data-tapnote-to="/orders/42/" style="position:absolute;left:100px;width:200px;height:60px">View order</button>`
+          : ''
+      }
       <input id="draft" style="position:absolute;top:120px;left:100px;width:160px;height:40px">
       <div id="scrollBox" style="position:absolute;left:450px;height:70px;overflow:auto"><div style="height:600px">Test</div></div>
       <script>
@@ -83,6 +95,7 @@ if (process.argv[1] === self) {
       version: 1,
       pages: [
         { id: 'cart', name: 'Cart', route: '/', status: 'built' },
+        { id: 'order', name: 'Order', route: '/orders/:id', status: 'found', position: { x: 446, y: 360 } },
         { id: 'receipt', name: 'Receipt', route: '/receipt', status: 'built' },
       ],
       links: [],
@@ -104,7 +117,12 @@ if (process.argv[1] === self) {
     assert.match(notes[0].text, /API: POST \/api\/orders/);
     assert.equal(notes[1].text, 'Change the field');
     const links = (await client.getFlow()).links;
-    assert.equal(links.length, 3);
+    assert.equal(links.length, 5);
+    const order = links.find((l) => l.from === 'receipt' && l.to === 'order');
+    assert.equal(order.trigger, 'tap View order');
+    assert.ok(Math.abs(order.anchor.x - 200 / 1440) < 0.002);
+    assert.ok(Math.abs(order.anchor.y - 1230 / 1260) < 0.002);
+    assert.ok(links.some((l) => l.from === 'order' && l.to === 'receipt' && l.scanned));
     assert.equal(links[2].trigger, 'tap See receipt');
     assert.equal(links[2].scanned, true);
     assert.equal(links[0].to, 'receipt');
@@ -325,7 +343,9 @@ export default async function check({ evaluate, wait, send }) {
   await click('#cancelScan');
   await until("$('#scanStatus').textContent==='Scan cancelled'");
   await click('#scanBtn');
-  await until("$('#scanStatus').textContent.includes('2/2 previews')");
+  await until("$('#scanStatus').textContent.includes('3/3 previews')");
+  await until("document.querySelectorAll('.previewBox img').length === 3");
+  const measuredReceipt = await run("return $('.node[data-id=receipt] .previewBox img').src");
   assert.ok(
     await run("return [...document.querySelectorAll('.elabel')].some(b=>b.textContent==='tap See receipt')"),
   );
@@ -375,6 +395,11 @@ export default async function check({ evaluate, wait, send }) {
   await send('Page.reload', {});
   await wait(450);
   await until("$('#liveWeb')?.src.endsWith('/receipt') && !$('#pickWeb').disabled");
+  await wait(1200);
+  await click('[data-view=flow]');
+  await until("document.querySelectorAll('.previewBox img').length === 3");
+  assert.ok((await run("return $('.node[data-id=receipt] .previewBox img').src")) === measuredReceipt);
+  await click('[data-view=live]');
   await click('#closeWeb');
   assert.ok(await run("return !$('#liveWeb').hasAttribute('src') && $('#pickWeb').disabled"));
   await send('Page.reload', {});

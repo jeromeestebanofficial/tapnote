@@ -1080,7 +1080,7 @@ button.linkrow:hover{background:var(--panel2)}
       return node;
     }));
   }
-  function edgeGeom(link, nth) {
+  function edgeGeom(link, nth, lane) {
     const a = pageById(link.from)?.position, b = pageById(link.to)?.position;
     if (!a || !b) return null;
     const image=previewFor(pageById(link.from));
@@ -1089,13 +1089,13 @@ button.linkrow:hover{background:var(--panel2)}
       const dx=b.x-a.x,dy=b.y-a.y;
       const horizontal=Math.abs(dx)>=NW || Math.abs(dy)<NH;
       const direction=(horizontal?dx:dy)>=0?1:-1;
-      const sx=horizontal?a.x+(direction>0?NW:0):x, sy=horizontal?y:a.y+(direction>0?NH:0);
+      const sx=horizontal?a.x+(direction>0?NW:0):x, sy=horizontal?(lane==null?y:a.y+lane):a.y+(direction>0?NH:0);
       const tx=horizontal?b.x+(direction>0?0:NW):b.x+NW/2+Math.min(75,nth*16);
-      const ty=horizontal?b.y+NH/2+Math.min(80,nth*16):b.y+(direction>0?0:NH);
+      const ty=horizontal?b.y+(lane??NH/2):b.y+(direction>0?0:NH);
       const hx=horizontal?direction*Math.max(24,Math.abs(tx-sx)*0.45):0;
       const hy=horizontal?0:direction*Math.max(24,Math.abs(ty-sy)*0.45);
       return {pin:[x,y,sx,sy],path:`M${sx},${sy} C${sx+hx},${sy+hy} ${tx-hx},${ty-hy} ${tx},${ty}`,
-        mid:[(sx+tx)/2,(sy+ty)/2+nth*20]};
+        mid:[(sx+tx)/2,(sy+ty)/2+(horizontal?0:nth*20)]};
     }
     let d, shift = 0;
     if (link.from === link.to) {                                   // loop on the card itself
@@ -1121,12 +1121,28 @@ button.linkrow:hover{background:var(--panel2)}
   function renderEdges() {
     const seen = new Map(), paths = [], labels = [],leaders=[];
     const pinned=new Set(fl.flow.links.filter(l=>l.anchor).map(l=>l.from+'>'+l.to));
-    for (const link of fl.flow.links) {
-      if(link.recorded && !link.anchor && link.trigger.startsWith('open ') && pinned.has(link.from+'>'+link.to) && fl.selected?.id!==link.id)continue;
-      if(link.shared && !(fl.selected?.type==='page' && fl.selected.id===link.from) && !(fl.selected?.type==='link' && fl.selected.id===link.id))continue;
+    const visible=fl.flow.links.filter(link=>{
+      if(link.recorded && !link.anchor && link.trigger.startsWith('open ') && pinned.has(link.from+'>'+link.to) && fl.selected?.id!==link.id)return false;
+      return !link.shared || (fl.selected?.type==='page' && fl.selected.id===link.from) || (fl.selected?.type==='link' && fl.selected.id===link.id);
+    });
+    // Spread both directions across the gap while keeping pins on the measured controls.
+    const groups=new Map(), lanes=new Map();
+    for(const link of visible){
+      if(!link.anchor)continue;
+      const pair=JSON.stringify([link.from,link.to].sort());
+      if(!groups.has(pair))groups.set(pair,[]);
+      groups.get(pair).push(link);
+    }
+    for(const group of groups.values()){
+      if(group.length<2)continue;
+      group.sort((a,b)=>a.anchor.y-b.anchor.y || a.anchor.x-b.anchor.x);
+      const step=Math.min(36,(NH-36)/(group.length-1));
+      group.forEach((link,i)=>lanes.set(link,NH/2+(i-(group.length-1)/2)*step));
+    }
+    for (const link of visible) {
       const key = `${link.from}>${link.to}`, nth = seen.get(key) || 0;
       seen.set(key, nth + 1);
-      const g = edgeGeom(link, nth);
+      const g = edgeGeom(link, nth, lanes.get(link));
       if (!g) continue;
       const sel = fl.selected?.type === 'link' && fl.selected.id === link.id;
       const style=link.status+(g.pin?' pinned':'')+(sel?' sel':'');

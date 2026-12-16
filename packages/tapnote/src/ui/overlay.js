@@ -864,13 +864,25 @@ textarea.err{border-color:var(--red)}
     const reply = (result) =>
       window.parent.postMessage({ type: 'tapnote:scan-result', id, ...result }, event.origin);
     if (route == null) return reply({ web: true });
-    if (route !== here()) return;
+    // Next.js can canonicalize a page to its trailing-slash form.
+    const matches = () => here().replace(/\/$/, '') === route.replace(/\/$/, '');
+    if (typeof route !== 'string' || !matches()) return;
     scanRequest = id;
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    if (here() !== route) return reply({ error: 'Redirected' });
+    await new Promise((resolve) => setTimeout(resolve, event.data.expanded ? 150 : 600));
+    if (!matches()) return reply({ error: 'Redirected' });
+    // Measure and photograph the same viewport, including controls below the fold.
+    const height = Math.min(
+      3600,
+      Math.ceil(
+        Math.max(document.documentElement.scrollHeight, document.body.getBoundingClientRect().bottom),
+      ),
+    );
+    if (!event.data.finalSize && height > innerHeight) return reply({ height, viewport: innerHeight });
     const links = [];
     for (const node of document.querySelectorAll('a[href],[data-tapnote-to]')) {
-      const url = new URL(node.getAttribute('data-tapnote-to') || node.href, location.href);
+      const target = node.getAttribute('data-tapnote-to') || node.getAttribute('href');
+      if (!target || !URL.canParse(target, document.baseURI) || node.hasAttribute('download')) continue;
+      const url = new URL(target, document.baseURI);
       const r = node.getBoundingClientRect(),
         x = (r.left + r.width / 2) / innerWidth,
         y = (r.top + r.height / 2) / innerHeight;
@@ -885,13 +897,13 @@ textarea.err{border-color:var(--red)}
         !node.contains(document.elementFromPoint(x * innerWidth, y * innerHeight))
       )
         continue;
-      if (!/^\/(?!\/)[\w/.-]*$/.test(url.pathname)) continue;
+      if (url.pathname.length > 512 || !/^\/(?!\/)[\w/.-]*$/.test(url.pathname)) continue;
       const label = (node.getAttribute('aria-label') || node.textContent || url.pathname).trim().slice(0, 80);
       links.push({
-        label: label || url.pathname,
+        label: label || url.pathname.slice(0, 80),
         route: url.pathname,
         anchor: { x, y },
-        shared: !!node.closest('nav'),
+        shared: !!node.closest('nav, body > header, [role="banner"]'),
       });
       if (links.length === 100) break;
     }
