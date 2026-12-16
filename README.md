@@ -13,7 +13,7 @@ tapnote also keeps a **flow map** of your app (`.tapnote/flow.json`): which page
 
 > **Early release (v0.1).** The CLI, daemon, MCP server, background runner, Inbox and Flow Studio are stable enough for daily use. Expect breaking changes before 1.0. See the [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 
-[Install Tapnote](#install-tapnote-from-source) · [Choose your framework](#choose-your-project) · [Send a note](#send-your-first-note) · [Troubleshooting](#troubleshooting)
+[Install Tapnote](#install-tapnote-from-npm) · [Choose your framework](#choose-your-project) · [Send a note](#send-your-first-note) · [Troubleshooting](#troubleshooting)
 
 ## Packages
 
@@ -42,9 +42,20 @@ The queue and screenshots live on your machine. Your chosen coding agent may sen
 
 ## Getting started
 
+### Install Tapnote from npm
+
+With **Node.js 22+** installed, run
+
+```bash
+npm install -g tapnote
+tapnote --version
+```
+
+Install your app’s dependencies, then [open the dashboard](#open-your-dashboard). You can collect notes without an agent. To apply changes, sign in to Claude Code, Codex CLI or another MCP-compatible agent.
+
 ### Install Tapnote from source
 
-This guide uses the current checkout. The packages are not yet available from the public registries. You need repository access, **Node.js 22+**, npm and **pnpm 11**. Install your app's own dependencies and toolchain as usual. You can collect notes without an agent. For code changes, sign in to Claude Code, Codex CLI or another MCP-compatible agent.
+To work on Tapnote itself, use a checkout with repository access, **Node.js 22+**, npm and **pnpm 11**.
 
 ```bash
 git clone https://github.com/jeromeestebanofficial/tapnote.git
@@ -76,8 +87,8 @@ Look at your app's `package.json` → `scripts.dev`. A React app running `next d
 
 Choose **one** of these paths. Only run projects you trust. **Run project** executes the project's local build scripts.
 
-- **Windows launcher** — Open **Open tapnote.cmd**, select **your app folder**, then choose **Start or open** to initialize it and open the dashboard. Choose **Run project** instead if the app is ready for a managed launch.
-- **Terminal** — Run `tapnote init` once per project. Keep `tapnote start --open` running while you work.
+- **Terminal (npm or source)** — Run `tapnote init` once per project. Keep `tapnote start --open` running while you work.
+- **Windows launcher (source checkout only)** — Open **Open tapnote.cmd**, select **your app folder**, then choose **Start or open** to initialize it and open the dashboard. Choose **Run project** instead if the app is ready for a managed launch.
 
 ```bash
 cd path/to/my-app
@@ -85,7 +96,7 @@ tapnote init
 tapnote start --open
 ```
 
-The folder containing `.tapnote/` is the project root. The examples below assume your app and the Tapnote checkout are sibling folders named `my-app/` and `tapnote/`. Adjust relative paths if your folders differ. Run setup commands in a second terminal.
+The folder containing `.tapnote/` is the project root. Run setup commands in a second terminal. Only the Flutter path dependency examples assume a Tapnote checkout beside your app folder.
 
 ## Framework setup
 
@@ -101,10 +112,10 @@ No adapter install or layout edit is needed for this path. Tapnote temporarily c
 
 **Manual setup** is useful if you already have a client instrumentation file, your Next.js version lacks that hook, or you want picking in a standalone browser tab. Tapnote leaves existing instrumentation alone.
 
-1. [Build the web adapter archive](#build-adapter-archives). From your Next.js app folder, install it as a regular dependency because your layout imports it during production builds.
+1. From your Next.js app folder, install the web adapter as a regular dependency because your layout imports it during production builds.
 
    ```bash
-   npm install ../tapnote/dist/tapnote-web-0.1.0.tgz
+   npm install @tapnote/web
    ```
 
 2. Wrap your existing config in `next.config.mjs`. Keep your current options.
@@ -129,10 +140,10 @@ No adapter install or layout edit is needed for this path. Tapnote temporarily c
 
 ### Vite
 
-For **React, Vue, Svelte, Preact or vanilla JS** served by Vite, [build the web adapter archive](#build-adapter-archives), then run this in the app folder.
+For **React, Vue, Svelte, Preact or vanilla JS** served by Vite, run this in the app folder.
 
 ```bash
-npm install -D ../tapnote/dist/tapnote-web-0.1.0.tgz
+npm install -D @tapnote/web
 ```
 
 In `vite.config.ts` or `vite.config.js`, import `tapnote` and add `tapnote()` to the existing plugin list. Keep the rest of your config. For example, a React config looks like this.
@@ -234,10 +245,10 @@ Run `flutter run` in debug mode. Open **Devices** in the dashboard, tap the yell
 
 ### React Native and Expo
 
-[Build the React Native adapter archive](#build-adapter-archives), then install it from your app folder.
+Install the React Native adapter from your app folder.
 
 ```bash
-npm install ../tapnote/dist/tapnote-react-native-0.1.0.tgz
+npm install @tapnote/react-native
 ```
 
 Wrap your existing app at the entry point. In Expo Router, wrap the root layout's `<Slot />` or navigator instead of `<App />`.
@@ -259,7 +270,7 @@ Use **Inbox → + Screenshot** or paste an image. Drag a box, choose **Attach**,
 
 ### Build adapter archives
 
-Only the Vite, manual Next.js and React Native instructions need these archives. Run the command for your adapter from the **Tapnote checkout root**. Each command builds and packs the adapter locally without publishing it.
+To test unpublished changes, run the command for your adapter from the **Tapnote checkout root**. Each command builds and packs the adapter locally without publishing it.
 
 ```bash
 # React, Vue, Svelte, Preact, vanilla Vite or manual Next.js
@@ -269,7 +280,7 @@ pnpm --dir packages/adapter-web pack --pack-destination ../../dist
 pnpm --dir packages/adapter-react-native pack --pack-destination ../../dist
 ```
 
-Use the filename printed by the command if its version differs from the examples. Keep the archive accessible to everyone who installs your app. For a shared repo, you can copy it into an app-local `vendor/` folder and install from there.
+From your app folder, run `npm install /path/to/archive.tgz` with the archive path printed by the pack command. Keep the archive accessible to everyone who installs your app.
 
 ## Send your first note
 

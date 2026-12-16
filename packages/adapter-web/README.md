@@ -12,21 +12,15 @@ The overlay itself is served by the tapnote daemon (`tapnote start`). This packa
 
 ## Install
 
-First [build Tapnote and open the dashboard](https://github.com/jeromeestebanofficial/tapnote#install-tapnote-from-source). Next.js users can try [automatic setup](#nextjs) without installing this adapter. Plain HTML users can [add a development script](#anything-else).
+Install the CLI with `npm install -g tapnote`. Next.js users can try [automatic setup](#nextjs) without installing this adapter. Plain HTML users can [add a development script](#anything-else).
 
-For Vite or manual Next.js setup, run this from the Tapnote checkout root.
-
-```bash
-pnpm --dir packages/adapter-web pack --pack-destination ../../dist
-```
-
-From your Vite app folder, install the archive. These examples assume the app and Tapnote checkout are siblings.
+From your Vite app folder, install the plugin.
 
 ```bash
-npm install -D ../tapnote/dist/tapnote-web-0.1.0.tgz
+npm install -D @tapnote/web
 ```
 
-For manual Next.js setup, use `npm install ../tapnote/dist/tapnote-web-0.1.0.tgz` instead. The layout imports `<TapnoteScript />` in production builds too. The component renders nothing there.
+For manual Next.js setup, use `npm install @tapnote/web` instead. The layout imports `<TapnoteScript />` in production builds too. The component renders nothing there.
 
 Run `tapnote init` once in the project, then `tapnote start --open` to open the dashboard.
 

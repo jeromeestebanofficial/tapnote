@@ -4,16 +4,11 @@ Leave a note on an element in a React Native or Expo development app. The wrappe
 
 ## Install
 
-[Build Tapnote](https://github.com/jeromeestebanofficial/tapnote#install-tapnote-from-source), then run this from the Tapnote checkout root.
+Install the CLI and the adapter in your app folder.
 
 ```bash
-pnpm --dir packages/adapter-react-native pack --pack-destination ../../dist
-```
-
-In your app folder, install the archive. This assumes the app and Tapnote checkout are siblings.
-
-```bash
-npm install ../tapnote/dist/tapnote-react-native-0.1.0.tgz
+npm install -g tapnote
+npm install @tapnote/react-native
 ```
 
 Run `tapnote init` once in the project and `tapnote start --open` to open the dashboard.
