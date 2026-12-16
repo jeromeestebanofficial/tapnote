@@ -4,6 +4,7 @@ import { createInterface } from 'node:readline';
 import { spawn } from 'cross-spawn';
 import { z } from 'zod';
 import { clip } from '../core/worker-limits.js';
+import { VERSION } from '../version.js';
 import { killTree } from './runner.js';
 
 type Pending = { resolve: (result: unknown) => void; reject: (error: Error) => void };
@@ -157,7 +158,7 @@ export class CodexSession {
   }
   async connect() {
     await this.request('initialize', {
-      clientInfo: { name: 'tapnote', version: '0.1.0' },
+      clientInfo: { name: 'tapnote', version: VERSION },
       capabilities: { experimentalApi: true },
     });
     this.send({ method: 'initialized', params: {} });

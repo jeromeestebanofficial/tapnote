@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-16
+
+### Added
+
+- **Redesign page** in Live app and Flow queues a page-specific UI request with a style direction, optional preferences, an optional saved preview and built-in design guidance.
+
 ## [0.1.0] - 2026-12-16
 
 First public npm release.
@@ -31,5 +37,6 @@ First public npm release.
 - Run project failed with "Preview port in use" on Windows when the project's temporary preview port fell inside a range reserved by Hyper-V or WSL. tapnote now moves on to the next free port.
 - A failed `--run-project` launch no longer stops the daemon.
 
-[Unreleased]: https://github.com/jeromeestebanofficial/tapnote/commits/main/
+[Unreleased]: https://github.com/jeromeestebanofficial/tapnote/compare/v0.2.0...HEAD
+[0.2.0]: https://www.npmjs.com/package/tapnote/v/0.2.0
 [0.1.0]: https://www.npmjs.com/package/tapnote/v/0.1.0

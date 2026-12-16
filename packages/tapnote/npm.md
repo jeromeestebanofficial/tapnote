@@ -22,6 +22,10 @@ When the preview says **Connected**, choose **Pick element**, select a control a
 
 In **Flow**, choose **Scan routes** to capture page previews and map navigation. Tapnote can read simple JavaScript navigation handlers and find dynamic route examples in Next.js static parameters. Use a development environment with safe GET routes. Hidden controls, conditional handlers and data available only from an API may need a manual link.
 
+## Redesign one page
+
+Choose **Redesign page** in a connected Live app preview or select a page in Flow. Pick a style, add preferences and optionally attach the saved preview. Review the instructions, then choose **Queue redesign**. Your connected coding agent can start editing immediately. Track progress in Inbox and check the result in Live app.
+
 ## Privacy
 
 Keep the local dashboard URL and token private. Allow only trusted development origins. Your coding agent can edit files and may send project context to its provider. Turn off recording before opening sensitive pages.

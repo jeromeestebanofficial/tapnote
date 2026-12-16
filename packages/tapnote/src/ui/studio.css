@@ -1,5 +1,31 @@
 #agents{background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:16px;padding:22px;width:min(620px,94vw);max-height:90dvh;overflow:auto;box-shadow:0 20px 70px #0006}
 #agents::backdrop{background:#000a}
+.btn.restyle{color:var(--accent);border-color:#826d32;background:var(--accent-soft)}
+.restyle::before{content:"✦";margin-right:5px}
+#redesign{width:min(94vw,540px);max-height:92dvh;overflow:auto;background:var(--panel);color:var(--text);border:1px solid var(--line2);border-radius:16px;padding:22px;box-shadow:0 24px 90px #0008}
+#redesign::backdrop{background:#06080cc9}
+#designForm{display:grid;gap:9px;font-size:13px}
+#designForm>*{min-width:0}
+#designTitle{margin:0 0 5px;font-size:21px;letter-spacing:-.03em}
+#designForm :is(select,textarea){width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line2);border-radius:8px;padding:10px;font:inherit;resize:vertical}
+#designForm fieldset{border:0;padding:0;margin:6px 0}
+#designForm legend{padding:0;margin-bottom:8px}
+#designForm :is(legend,label){font-weight:600}
+#designStyles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#designStyles label{display:grid;grid-template-columns:1fr auto;gap:7px;align-items:center;border:1px solid var(--line2);border-radius:10px;background:var(--panel2);padding:10px;cursor:pointer}
+#designStyles label:has(:checked){background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+#designForm input{accent-color:var(--accent);margin:0}
+#designStyles input{grid-column:2;grid-row:1}
+#designStyles span{display:flex;gap:3px}
+#designStyles i{width:15px;height:15px;border-radius:50%;border:1px solid #ffffff26}
+#designForm p,#designForm label span,#designForm pre{color:var(--muted);font-weight:400;margin:0}
+#designForm summary{cursor:pointer;color:var(--accent)}
+#designForm pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font:13px/1.5 var(--sans);padding-top:8px}
+#designAttach,.designActions{display:flex;gap:8px;align-items:center}
+#designImage{width:80px;height:50px;object-fit:contain;background:var(--bg);margin-left:auto}
+.designActions{justify-content:flex-end}
+#designError{color:var(--red)}
+@media(max-width:480px){#designStyles{grid-template-columns:repeat(2,minmax(0,1fr))}#redesign{padding:15px}}
 #agents h1,#agents h2{margin:0;letter-spacing:-.02em;font-size:21px}
 #agents h1{flex:1}
 #agents h2{font-size:16px}

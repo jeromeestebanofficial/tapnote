@@ -289,6 +289,24 @@ button.linkrow:hover{background:var(--panel2)}
   </section>
   <div id="agentNotice" role="status" hidden></div>
 </dialog>
+<dialog id="redesign" aria-labelledby="designTitle">
+  <form id="designForm">
+    <h2 id="designTitle">Redesign page</h2>
+    <label for="designPage">Page</label>
+    <select id="designPage" required></select>
+    <fieldset><legend>Style direction</legend><div id="designStyles"></div></fieldset>
+    <label for="designBrief">Preferences <span>(optional)</span></label>
+    <textarea id="designBrief" rows="3" maxlength="900" placeholder="Keep the green header. Make the filters easier to scan on mobile."></textarea>
+    <label id="designAttach" hidden><input type="checkbox" id="designInclude"> Attach saved preview <img id="designImage" alt="Saved page preview"></label>
+    <details><summary>Review agent instructions</summary><pre id="designPrompt"></pre></details>
+    <p>Your coding agent will edit this page’s UI when it picks up the note. Existing actions and backend behavior should stay the same.</p>
+    <div id="designError" role="alert"></div>
+    <div class="designActions">
+      <button class="btn" type="button" id="designCancel">Cancel</button>
+      <button class="btn primary" type="submit" id="designSend">Queue redesign</button>
+    </div>
+  </form>
+</dialog>
 <section class="connect" id="connect" hidden>
   <h1>Open the Inbox from your terminal</h1>
   <p>The Inbox needs the private link that tapnote prints, so other web pages can't control your queue.</p>
@@ -335,6 +353,7 @@ button.linkrow:hover{background:var(--panel2)}
             <button data-size="mobile" aria-pressed="false">Mobile</button>
           </div>
           <button class="btn sm" id="pickWeb" disabled aria-pressed="false">Pick element</button>
+          <button class="btn sm restyle" id="designWeb" disabled>Redesign page</button>
           <button class="btn sm" id="expandWeb" aria-pressed="false" title="Use the full window">Full window</button>
         </div>
         </div>
@@ -361,6 +380,7 @@ button.linkrow:hover{background:var(--panel2)}
             <button data-mode="control" aria-pressed="false">Control</button>
           </div>
           <button id="androidBack" class="btn sm" disabled>Back</button>
+          <button class="btn sm restyle" id="designAndroid" disabled>Redesign page</button>
         </div>
         <div class="stage" id="phoneStage">
           <div class="intro" id="androidIntro">
@@ -430,6 +450,7 @@ button.linkrow:hover{background:var(--panel2)}
   <div class="flow-tools">
     <button class="btn sm" type="button" id="addPageBtn">+ Page</button>
     <button class="btn sm" type="button" id="scanBtn" title="Find routes, capture local page previews and map component links">Scan routes</button>
+    <button class="btn sm restyle" type="button" id="designFlow">Redesign page</button>
     <button class="btn sm" type="button" id="cancelScan" hidden>Cancel scan</button>
     <span id="scanStatus" class="mono" role="status" style="font-size:12px;color:var(--accent)"></span>
     <button class="btn sm" type="button" id="exportBtn" title="The flow as a Mermaid diagram or Markdown, for SPEC.md or a README">Export</button>
@@ -1683,7 +1704,20 @@ button.linkrow:hover{background:var(--panel2)}
   $('devicesModal').addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDevices(); });
 
   /* views */
+  const redesign = window.createRedesign({
+    pages:()=>fl.flow?.pages || [],
+    preview:id=>agentPost('preview',{id}),
+    async submit(page, text, platform, screenshot) {
+      const target=page?targetFor(page):{};
+      if(platform)target.platform=platform;
+      const note=await queueNote({text,target,screenshot});
+      render();noteChangedForFlow();
+      toast(`Redesign #${note.id} queued. Follow progress in Inbox.`);
+    }
+  });
+  $('designFlow').onclick=()=>redesign({id:fl.selected?.type==='page'?fl.selected.id:null});
   const studio = window.createLiveStudio({
+    redesign,
     launch:hash.get('live')==='1',
     api, act, toast, preview:body=>storePreview(body).catch(()=>toast('Could not save page preview.',true)),
     async frame(serial) {

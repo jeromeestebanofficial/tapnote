@@ -11,7 +11,7 @@ tapnote runs next to your app while you develop. You right-click a button (or lo
 
 tapnote also keeps a **flow map** of your app (`.tapnote/flow.json`): which pages exist and how users move between them. Your agent reads it before changing code, so every change fits the flow you agreed on.
 
-> **Early release (v0.1).** The CLI, daemon, MCP server, background runner, Inbox and Flow Studio are stable enough for daily use. Expect breaking changes before 1.0. See the [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
+> **Early release (v0.2).** The CLI, daemon, MCP server, background runner, Inbox and Flow Studio are stable enough for daily use. Expect breaking changes before 1.0. See the [roadmap](docs/ROADMAP.md) and [changelog](CHANGELOG.md).
 
 [Install Tapnote](#install-tapnote-from-npm) · [Choose your framework](#choose-your-project) · [Send a note](#send-your-first-note) · [Troubleshooting](#troubleshooting)
 
@@ -338,6 +338,16 @@ Install Android SDK platform-tools and set `ANDROID_HOME` or put `adb` on PATH. 
 - **Stop**, leaving the Android preview or hiding the dashboard tab clears the live screen. Attached drafts remain until removed or submitted.
 
 **Record flow** shares the Flow tab's switch. Navigation between matching routes in `.tapnote/flow.json` is recorded through the web overlay or a paired Flutter or React Native adapter. ADB alone supplies pixels and input. For native source locations, use the adapter's picker inside the running app.
+
+### Redesign one page
+
+![Tapnote’s Redesign page dialog for Tuluyan Home with six style choices, preferences, an optional preview and the Queue redesign button.](docs/screenshots/redesign.png)
+
+In **Live app**, open a connected preview and click **Redesign page** beside **Pick element**. In **Flow**, select a page card and click **Redesign page** in the toolbar. You can also choose the page in the form. For Android screen sharing, choose the matching Flow page.
+
+Choose **Fresh take** for a new composition or pick **Minimal**, **Editorial**, **Bold**, **Compact** or **Warm**. Add preferences such as “Keep the totals visible while scrolling.” You can attach the saved Flow preview after reviewing it. This is optional and may show an earlier version of the page.
+
+Expand **Review agent instructions** to see the request. **Queue redesign** sends one note to your usual coding queue. An active worker can start editing immediately. Otherwise, connect a worker under **Agents**. Follow progress in **Inbox**, then review the result in Live app. The [design skill](packages/tapnote/skills/redesign-page/SKILL.md) is included in the note for every agent. It asks the agent to preserve interactions and data, check responsive layouts and verify the rendered result.
 
 ### Flow canvas
 

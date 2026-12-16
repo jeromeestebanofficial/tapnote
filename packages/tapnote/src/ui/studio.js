@@ -1,5 +1,5 @@
 // The dashboard owns the token and the shared queue. Previews never receive that token here.
-window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }) => {
+window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch, redesign }) => {
   const $ = (id) => document.getElementById(id);
   const post = (route, data = {}) => api('POST', `/api/studio/${route}`, data);
   const web = $('liveWeb'),
@@ -177,7 +177,10 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
       setZoom(undefined);
     };
 
+  let livePath = '';
   function disconnected(text, state) {
+    livePath = '';
+    if ($('designWeb')) $('designWeb').disabled = true;
     $('pickWeb').disabled = true;
     $('pickWeb').setAttribute('aria-pressed', 'false');
     $('pickWeb').textContent = 'Pick element';
@@ -274,8 +277,11 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
   closeButton.onclick = forget;
   $('refreshOrigins').onclick = act(refreshOrigins);
   $('pickWeb').onclick = () => message('tapnote:pick');
+  if ($('designWeb')) $('designWeb').onclick = () => redesign({ path: livePath, platform: 'web' });
+  if ($('designAndroid')) $('designAndroid').onclick = () => redesign({ platform: 'android' });
   web.onload = () => {
     composing = false;
+    if (current) disconnected('Connecting to overlay…', 'wait');
     message('tapnote:ping');
   };
   window.addEventListener('message', (e) => {
@@ -306,6 +312,8 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
     }
     heard = Date.now();
     const path = typeof e.data.path === 'string' ? e.data.path.slice(0, 512) : '';
+    livePath = path.split(/[?#]/)[0];
+    if ($('designWeb')) $('designWeb').disabled = composing || e.data.picking === true || !livePath;
     status('webStatus', `Connected · ${path}`, 'on');
     $('pickWeb').disabled = composing;
     $('pickWeb').textContent = e.data.picking ? 'Cancel pick' : 'Pick element';
@@ -356,6 +364,7 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
     display.hidden = true;
     $('androidModes').querySelector('[data-mode=control]').disabled = true;
     screen.width = screen.height = 0;
+    if ($('designAndroid')) $('designAndroid').disabled = true;
     $('deviceSize').textContent = '';
     $('androidIntro').hidden = false;
     $('startAndroid').textContent = 'Start';
@@ -425,6 +434,7 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
               $('androidModes').querySelector('[data-mode=control]').disabled = false;
               $('deviceSize').textContent = `${image.width} × ${image.height}`;
               $('androidBack').disabled = mode !== 'control';
+              if ($('designAndroid')) $('designAndroid').disabled = false;
               status('androidStatus', `Live · ${device}`, 'on');
               resizePreview();
             }
@@ -649,6 +659,185 @@ window.createLiveStudio = ({ api, act, toast, frame, annotate, preview, launch }
       layout(pane);
       act(() => syncProject())();
     },
+  };
+};
+
+// Page redesign is an ordinary note, so every queue consumer receives the same brief.
+window.createRedesign = ({ pages, preview, submit }) => {
+  const $ = (id) => document.getElementById(id);
+  const dialog = $('redesign'),
+    form = $('designForm'),
+    select = $('designPage');
+  const styles = [
+    [
+      'Fresh take',
+      'Find a new direction that fits the product and improves its main task.',
+      '#ffce45',
+      '#272938',
+      '#fff5de',
+    ],
+    [
+      'Minimal',
+      'Simplify the composition with generous space, crisp type and restrained color.',
+      '#eceeea',
+      '#222e2d',
+      '#96b6ab',
+    ],
+    [
+      'Editorial',
+      'Use expressive headlines, asymmetric sections and a clear reading rhythm.',
+      '#f5e8d5',
+      '#ab3e2c',
+      '#412622',
+    ],
+    [
+      'Bold',
+      'Emphasize the key action with strong contrast, confident scale and a vivid accent.',
+      '#b8a5ff',
+      '#242040',
+      '#e0ff83',
+    ],
+    [
+      'Compact',
+      'Optimize for frequent tasks with aligned values, tight grouping and legible controls.',
+      '#152944',
+      '#65c7d8',
+      '#c5dbff',
+    ],
+    [
+      'Warm',
+      'Use inviting typography, tactile surfaces and a soft palette with clear focus states.',
+      '#f99c77',
+      '#763f43',
+      '#fff0c4',
+    ],
+  ];
+  let choices,
+    platform,
+    image,
+    busy = false,
+    revision = 0;
+  for (const [i, [name, description, ...colors]] of styles.entries()) {
+    const label = document.createElement('label');
+    label.title = description;
+    const radio = document.createElement('input');
+    radio.type = 'radio';
+    radio.name = 'direction';
+    radio.value = String(i);
+    radio.defaultChecked = i === 0;
+    const palette = document.createElement('span');
+    for (const color of colors) {
+      const dot = document.createElement('i');
+      dot.style.backgroundColor = color;
+      palette.append(dot);
+    }
+    label.append(radio, palette, name);
+    $('designStyles').append(label);
+  }
+  const choice = () => choices.get(select.value);
+  function prompt() {
+    const entry = choice();
+    if (!entry) return '';
+    const [name, description, ...palette] = styles[Number(form.elements.direction.value)];
+    const brief = $('designBrief').value.trim();
+    return [
+      `Redesign page · ${entry.label}`,
+      `${name} — ${description}`,
+      name !== 'Fresh take' &&
+        `Palette inspiration: ${palette.join(', ')}. Adapt to brand and contrast requirements.`,
+      brief && `Preferences: ${brief}`,
+      window.redesignSkill,
+    ]
+      .filter(Boolean)
+      .join('\n\n');
+  }
+  form.oninput = () => {
+    $('designPrompt').textContent = prompt();
+  };
+  select.onchange = async () => {
+    const request = ++revision;
+    image = undefined;
+    $('designInclude').checked = false;
+    $('designAttach').hidden = true;
+    $('designImage').removeAttribute('src');
+    $('designError').textContent = '';
+    $('designSend').disabled = !choice();
+    form.oninput();
+    const page = choice()?.page;
+    if (!page) return;
+    try {
+      const saved = await preview(page.id);
+      if (request !== revision || !saved.image) return;
+      image = saved.image;
+      $('designImage').src = image;
+      $('designAttach').hidden = false;
+    } catch {
+      /* Saved previews are optional. */
+    }
+  };
+  dialog.oncancel = (e) => {
+    if (busy) e.preventDefault();
+  };
+  $('designCancel').onclick = () => dialog.close();
+  dialog.onclose = () => {
+    revision++;
+    image = undefined;
+    $('designImage').removeAttribute('src');
+    form.reset();
+  };
+  form.onsubmit = async (e) => {
+    e.preventDefault();
+    if (busy || !choice()) return;
+    const { page } = choice();
+    const text = prompt();
+    const controls = Array.from(form.elements);
+    try {
+      if (
+        page &&
+        !pages().some(
+          (p) =>
+            p.id === page.id && p.route === page.route && p.source === page.source && p.status !== 'planned',
+        )
+      )
+        throw Error('This page changed. Reopen Redesign page to refresh the target.');
+      if (text.length > 4000) throw Error('Shorten your preferences to fit the note.');
+      busy = true;
+      for (const control of controls) control.disabled = true;
+      await submit(page, text, platform, $('designInclude').checked ? image : undefined);
+      dialog.close();
+    } catch (error) {
+      $('designError').textContent = error.message;
+    } finally {
+      busy = false;
+      for (const control of controls) control.disabled = false;
+    }
+  };
+  return ({ path, id, platform: source }) => {
+    if (dialog.open || busy) return;
+    platform = source;
+    form.reset();
+    const available = pages().filter((p) => p.status !== 'planned');
+    const matched = path
+      ? scanPageForPath(
+          available.filter((p) => p.route),
+          path,
+        )
+      : undefined;
+    const selected = matched?.id ?? id;
+    choices = new Map();
+    select.replaceChildren(new Option('Choose a page', ''));
+    function add(key, label, page) {
+      choices.set(key, { label, page });
+      select.add(new Option(label, key));
+    }
+    if (path && !matched) add('@live', `${path} (current page)`);
+    for (const page of available)
+      add(page.id, page.route ? `${page.name} · ${page.route}` : page.name, structuredClone(page));
+    select.value = selected ?? (path ? '@live' : available.length === 1 ? available[0].id : '');
+    select.onchange();
+    if (!choices.size)
+      $('designError').textContent = 'Scan routes in Flow or open a connected web page first.';
+    dialog.showModal();
   };
 };
 

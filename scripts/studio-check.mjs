@@ -96,7 +96,7 @@ if (process.argv[1] === self) {
       pages: [
         { id: 'cart', name: 'Cart', route: '/', status: 'built' },
         { id: 'order', name: 'Order', route: '/orders/:id', status: 'found', position: { x: 446, y: 360 } },
-        { id: 'receipt', name: 'Receipt', route: '/receipt', status: 'built' },
+        { id: 'receipt', name: 'Receipt', route: '/receipt', source: 'src/Receipt.tsx:42', status: 'built' },
       ],
       links: [],
     });
@@ -108,7 +108,19 @@ if (process.argv[1] === self) {
     assert.doesNotMatch(stdout, /STEP ERROR|EXCEPTION|error:/i);
     // Completing a note changes queue order. Validate in submission order.
     const notes = daemon.queue.list().sort((a, b) => a.id - b.id);
-    assert.equal(notes.length, serial ? 3 : 2);
+    assert.equal(notes.length, serial ? 5 : 4);
+    const [flowDesign, liveDesign] = notes.slice(-2);
+    assert.equal(flowDesign.target.page, 'order');
+    assert.ok(flowDesign.target.screenshot);
+    assert.match(flowDesign.text, /Editorial/);
+    assert.match(flowDesign.text, /Keep the totals visible/);
+    assert.equal(liveDesign.target.page, 'receipt');
+    assert.deepEqual(liveDesign.target.source, { file: 'src/Receipt.tsx', line: 42 });
+    assert.equal(liveDesign.target.platform, 'web');
+    assert.equal(liveDesign.target.screenshot, undefined);
+    assert.match(liveDesign.text, /Fresh take/);
+    assert.match(liveDesign.text, /permissions, event handlers and navigation/);
+    assert.ok(liveDesign.text.length <= 4000);
     assert.equal(notes.filter((n) => n.status === 'done').length, 1);
     assert.equal(notes[0].target.source.file, 'src/App.tsx');
     assert.equal(notes[0].target.platform, 'web');
@@ -351,6 +363,16 @@ export default async function check({ evaluate, wait, send }) {
   await until("$('#scanStatus').textContent.includes('3/3 previews')");
   await until("document.querySelectorAll('.previewBox img').length === 3");
   const measuredReceipt = await run("return $('.node[data-id=receipt] .previewBox img').src");
+  await click('#designFlow');
+  await run("$('#designPage').value='order';$('#designPage').dispatchEvent(new Event('change'))");
+  await until("!$('#designAttach').hidden");
+  await click('#designStyles input[value="2"]');
+  await run(
+    "$('#designBrief').value='Keep the totals visible';$('#designBrief').dispatchEvent(new Event('input',{bubbles:true}))",
+  );
+  await click('#designInclude');
+  await click('#designSend');
+  await until("!$('#redesign').open");
   assert.ok(
     await run("return [...document.querySelectorAll('.elabel')].some(b=>b.textContent==='tap See receipt')"),
   );
@@ -367,6 +389,14 @@ export default async function check({ evaluate, wait, send }) {
   await click('[data-pane=web]');
   await click('[data-size=browser]');
   await until("$('#liveWeb').offsetWidth===$('#webStage').clientWidth");
+  await until("!$('#designWeb').disabled");
+  await click('#designWeb');
+  assert.ok(
+    await run(
+      "return $('#designPage').value==='cart' && !$('#designInclude').checked && $('#redesign').scrollWidth<=$('#redesign').clientWidth",
+    ),
+  );
+  await click('#designCancel');
   assert.ok(
     await run(
       "return document.documentElement.scrollWidth<=390 && $('#expandWeb').getBoundingClientRect().right<=390",
@@ -400,12 +430,17 @@ export default async function check({ evaluate, wait, send }) {
   await send('Page.reload', {});
   await wait(450);
   await until("$('#liveWeb')?.src.endsWith('/receipt') && !$('#pickWeb').disabled");
+  await click('#designWeb');
+  assert.equal(await run("return $('#designPage').value"), 'receipt');
+  await click('#designSend');
+  await until("!$('#redesign').open");
   await wait(1200);
   await click('[data-view=flow]');
   await until("document.querySelectorAll('.previewBox img').length === 3");
   assert.ok((await run("return $('.node[data-id=receipt] .previewBox img').src")) === measuredReceipt);
   await click('[data-view=live]');
   await click('#closeWeb');
+  assert.ok(await run("return $('#designWeb').disabled"));
   assert.ok(await run("return !$('#liveWeb').hasAttribute('src') && $('#pickWeb').disabled"));
   await send('Page.reload', {});
   await wait(450);
