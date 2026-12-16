@@ -1,6 +1,6 @@
 import { mkdir, readFile, rename, rm, rmdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { isTapnoteError } from '../src/core/errors.js';
 import { tapnotePaths } from '../src/core/paths.js';
 import { Queue } from '../src/core/queue.js';
@@ -202,13 +202,20 @@ describe('Queue', () => {
     const file = join(notesDir, '0001.json');
     await rename(file, `${file}.bak`);
     await mkdir(file);
+    // Freeze the background retry so restoring the fixture cannot overwrite a
+    // successful retry between rmdir and rename on slow Windows filesystems.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     try {
       await expect(queue.remove(old.id)).rejects.toMatchObject({ code: 'IO_ERROR' });
       await expect(queue.add({ text: 'replacement' })).rejects.toMatchObject({ code: 'IO_ERROR' });
     } finally {
-      await rmdir(file);
-      await rename(`${file}.bak`, file);
-      await queue.close();
+      try {
+        await rmdir(file);
+        await rename(`${file}.bak`, file);
+        await queue.close();
+      } finally {
+        vi.useRealTimers();
+      }
     }
     expect((await Queue.open(project.root)).get(old.id).text).toBe('replacement');
   });

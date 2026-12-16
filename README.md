@@ -5,6 +5,8 @@
 
 **Point at any element in your running app, say what should happen, and your AI coding agent builds it.**
 
+![Tapnote highlights Tuluyan’s rent dropdown and opens a draft note asking for a custom amount option.](docs/screenshots/note.png)
+
 tapnote runs next to your app while you develop. You right-click a button (or long-press it on a phone), write a note like *"ask for confirmation before charging the card"*, and the note joins a queue. Claude Code, Codex or another agent works through the queue one note at a time, with the selected element and available component, file and line information. When one note is done, it starts the next.
 
 tapnote also keeps a **flow map** of your app (`.tapnote/flow.json`): which pages exist and how users move between them. Your agent reads it before changing code, so every change fits the flow you agreed on.
@@ -295,6 +297,8 @@ For everyday use, `tapnote start --run-project` launches a supported project and
 ## Live App Studio
 
 Start the daemon, run `tapnote open` and choose **Live app**. The queue beside the preview is the same Inbox, including replies, filters and drafts. **Split** shows web and Android together. Narrow screens put the queue below the previews.
+
+![Live App Studio running the Tuluyan Next.js homepage with the picker installed and auto-refresh enabled.](docs/screenshots/live-app.png)
 
 ### Web
 

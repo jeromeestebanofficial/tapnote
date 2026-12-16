@@ -1,9 +1,10 @@
 import type { ChildProcess } from 'node:child_process';
 import { existsSync, type FSWatcher, watch } from 'node:fs';
-import { createServer } from 'node:net';
+import { connect, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
+import { stripVTControlCharacters } from 'node:util';
 import { spawn } from 'cross-spawn';
 import { TapnoteError } from '../core/errors.js';
 import { readJson } from '../core/fs.js';
@@ -27,12 +28,81 @@ export async function detectApp(root: string) {
   }
 }
 
-function free(url: URL) {
+const OUTPUT_LIMIT = 8192;
+
+/**
+ * Turns a dev server's exit code and the end of its output into a message that says what to do.
+ * The output is the only place the real cause appears, such as a second Next.js dev server.
+ */
+export function exitReason(code: number | null, output: string): string {
+  const text = stripVTControlCharacters(output.slice(-OUTPUT_LIMIT));
+  const conflict = text.search(
+    /Another next dev server is already running|Unable to acquire lock at .*\.next[\\/]dev[\\/]lock/i,
+  );
+  if (conflict >= 0) {
+    const details = text.slice(conflict);
+    const url = /Local:\s*(http:\/\/(?:localhost|127\.0\.0\.1):\d{1,5})\/?(?=\s|$)/i.exec(details)?.[1];
+    const pid = /PID:\s*(\d+)/.exec(details)?.[1];
+    const where = url ? ` at ${url}` : '';
+    return `Next.js is already running for this project${where}${pid ? ` (PID ${pid})` : ''}. Stop that server and click Run project again${url ? `, or add "${url}" to allowedOrigins in .tapnote/config.json to use it` : ''}.`;
+  }
+  const port =
+    /Port (\d+) is (?:already )?in use/i.exec(text)?.[1] ?? /EADDRINUSE[^\r\n]*:(\d+)\b/i.exec(text)?.[1];
+  if (port)
+    return `Port ${port} is already in use. Stop the program using it, or set a free port in allowedOrigins.`;
+  const lines = text
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  const error = lines.findLast(
+    (line) =>
+      !/^npm (error|ERR!) (?:code |path |command |A complete log)/i.test(line) &&
+      /(^|\s)(⨯|✖|×)\s|error|ERR!|cannot find|not found|is not recognized|failed to compile/i.test(line),
+  );
+  if (
+    error &&
+    /password|secret|bearer|authorization|token|api[_-]?key|private[_-]?key|:\/\/\S+@|--dart-define|[a-z0-9_-]{40,}/i.test(
+      error,
+    )
+  )
+    return 'Dev server failed. Check the local terminal output for details. A potentially sensitive error was hidden.';
+  return error
+    ? `Dev server exited (${code}): ${error.slice(0, 300)}`
+    : `Dev server exited (${code}). Check dependencies and build errors.`;
+}
+
+/** True when something accepts connections at this address. */
+function answers(host: string, port: number) {
   return new Promise<boolean>((resolve) => {
-    const probe = createServer();
-    probe.once('error', () => resolve(false));
-    probe.listen(Number(url.port), url.hostname, () => probe.close(() => resolve(true)));
+    const socket = connect({ host, port });
+    const done = (result: boolean) => {
+      socket.destroy();
+      resolve(result);
+    };
+    socket.setTimeout(500, () => done(false));
+    socket.once('connect', () => done(true));
+    socket.once('error', () => done(false));
   });
+}
+
+/**
+ * Whether a dev server can listen at this address. A test bind alone is not enough: on Windows a
+ * server on 0.0.0.0 or [::] does not stop another program binding 127.0.0.1 or localhost to the
+ * same port, so a running server must also be found by connecting to it.
+ */
+async function portState(url: URL) {
+  const port = Number(url.port);
+  const hosts = url.hostname === 'localhost' ? ['127.0.0.1', '::1'] : [url.hostname.replace(/^\[|\]$/g, '')];
+  if ((await Promise.all(hosts.map((host) => answers(host, port)))).some(Boolean)) return 'listening';
+  return new Promise<'blocked' | 'free'>((resolve) => {
+    const probe = createServer();
+    probe.once('error', () => resolve('blocked'));
+    probe.listen(port, url.hostname, () => probe.close(() => resolve('free')));
+  });
+}
+
+export async function free(url: URL) {
+  return (await portState(url)) === 'free';
 }
 
 export class ProjectRunner {
@@ -99,6 +169,7 @@ export class ProjectRunner {
     if (this.child || this.state === 'starting' || this.closing) return this.status();
     this.state = 'starting';
     this.error = '';
+    this.origin = '';
     try {
       const app = await detectApp(this.root);
       if (!app)
@@ -115,7 +186,13 @@ export class ProjectRunner {
       if (!origin || Number(new URL(origin).port) === port)
         throw new TapnoteError('INVALID', 'Choose a local HTTP dev port in allowedOrigins.');
       const url = new URL(origin);
-      if (!(await free(url))) {
+      const availability = await portState(url);
+      if (availability === 'blocked')
+        throw new TapnoteError(
+          'CONFLICT',
+          'Cannot bind the preview port. Choose a free, unreserved local port in allowedOrigins.',
+        );
+      if (availability === 'listening') {
         if (!origins.includes(origin))
           throw new TapnoteError('CONFLICT', 'Preview port in use. Configure a free port in allowedOrigins.');
         this.origin = origin;
@@ -159,23 +236,30 @@ export class ProjectRunner {
       });
       this.child = child;
       child.stdin?.on('error', () => {});
-      child.stderr?.resume();
+      let output = '';
+      const keep = (chunk: Buffer) => {
+        output = (output + chunk.toString()).slice(-OUTPUT_LIMIT);
+      };
+      child.stderr?.on('data', keep);
+      if (!flutter) child.stdout?.on('data', keep);
       child.once('error', () =>
         this.finish(child, `Could not launch ${flutter ? 'Flutter' : 'npm'}. Check your PATH.`),
       );
-      child.once('exit', (code) =>
-        this.finish(
-          child,
-          this.state === 'stopping'
-            ? this.error
-            : `Dev server exited (${code}). Check dependencies and build errors.`,
-        ),
+      // Wait until both pipes drain so the final diagnostic is included.
+      child.once('close', (code) =>
+        this.finish(child, this.state === 'stopping' ? this.error : exitReason(code, output)),
       );
       if (flutter && child.stdout) {
         createInterface({ input: child.stdout }).on('line', (line) => {
-          if (child !== this.child || !line.startsWith('[')) return;
+          if (child !== this.child) return;
+          if (!line.startsWith('[')) {
+            keep(Buffer.from(`${line}\n`));
+            return;
+          }
           try {
             const [msg] = JSON.parse(line);
+            if (msg.event === 'app.log' && msg.params?.error && typeof msg.params.log === 'string')
+              keep(Buffer.from(`Error: ${msg.params.log}\n`));
             if (msg.event === 'app.start') this.appId = msg.params.appId;
             if (this.state === 'building' && msg.id === this.request) {
               if (msg.result?.code === 0) this.ready();
@@ -185,7 +269,7 @@ export class ProjectRunner {
             /* Flutter also prints non-protocol lines. */
           }
         });
-      } else child.stdout?.resume();
+      }
       const deadline = Date.now() + 180000;
       const probe = async () => {
         let ok = false;
