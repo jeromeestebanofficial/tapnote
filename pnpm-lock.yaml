@@ -72,6 +72,12 @@ importers:
 
   packages/tapnote:
     dependencies:
+      '@babel/parser':
+        specifier: 7.29.19
+        version: 7.29.19
+      '@babel/types':
+        specifier: 7.29.18
+        version: 7.29.18
       '@modelcontextprotocol/sdk':
         specifier: ^1.32.2
         version: 1.32.2(zod@4.6.7)

@@ -81,6 +81,23 @@ async function readText(file: string): Promise<string | undefined> {
 
 const rel = (root: string, file: string) => relative(root, file).split(sep).join('/');
 
+/** Only regular project files from the route walk, never paths supplied by a preview. */
+export async function webSources(root: string) {
+  const files: string[] = [];
+  await walk(root, root, files, SKIP_DIRS);
+  const sources = new Map<string, string>();
+  let remaining = 16_000_000;
+  for (const file of files) {
+    if (!JS_EXT.includes(extname(file))) continue;
+    const text = await readText(file);
+    if (!text) continue;
+    remaining -= text.length;
+    if (remaining < 0) break;
+    sources.set(rel(root, file), text);
+  }
+  return sources;
+}
+
 /* ------------------------------------------------------------- naming */
 
 /** `OrderDetailsPage` → `Order details`. */

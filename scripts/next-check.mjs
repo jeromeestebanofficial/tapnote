@@ -32,11 +32,26 @@ if (process.argv[1] === self) {
     );
     const layout =
       'export default function Layout({children}){return <html lang="en"><body>{children}</body></html>}';
-    if (!pages) await writeFile(join(dir, 'layout.jsx'), layout);
+    if (!pages) {
+      await writeFile(join(dir, 'layout.jsx'), layout);
+      await mkdir(join(dir, 'orders', '[id]'), { recursive: true });
+      await writeFile(
+        join(dir, 'orders', '[id]', 'page.jsx'),
+        "export function generateStaticParams(){return [{id:'42'}]} export default function Detail(){return <h1>Order</h1>}",
+      );
+      await mkdir(join(dir, 'archive', '[slug]'), { recursive: true });
+      await writeFile(
+        join(dir, 'archive', '[slug]', 'page.jsx'),
+        "export function generateStaticParams(){return [{slug:'jan'}]} export default function Archive(){return <h1>Archive</h1>}",
+      );
+    }
     await writeFile(
       join(dir, pages ? 'index.jsx' : 'page.jsx'),
       `'use client';
-    export default function OrderButton(){return <button id="buy" style={{position:'fixed',left:100,top:120,width:160,height:70}}>Order now</button>}`,
+    import {useRouter} from '${pages ? 'next/router' : 'next/navigation'}';
+    export default function OrderButton(){
+      const router=useRouter(), order={id:'42'};
+      return <button id="buy" onClick={()=>router.push(\`/orders/\${order.id}\`)} style={{position:'fixed',left:100,top:120,width:160,height:70}}>Order now</button>}`,
     );
     await initProject(root);
     daemon = await startDaemon({ root, version: 'test', port: 0 });
@@ -44,7 +59,7 @@ if (process.argv[1] === self) {
     const { stdout } = await execute(
       process.execPath,
       ['scripts/ui-check.mjs', `${daemon.url}/#token=${daemon.token}`, self, join(root, '.tapnote', 'edge')],
-      { timeout: 150000 },
+      { timeout: 180000, env: { ...process.env, TAPNOTE_SCAN_NEXT: pages ? '0' : '1' } },
     );
     assert.doesNotMatch(stdout, /STEP ERROR|EXCEPTION/);
     const notes = daemon.queue.list();
@@ -84,6 +99,19 @@ export default async function check({ evaluate, wait, send }) {
   await run("$('[data-view=live]').click()");
   await run("$('#runProject').click()");
   await until("!$('#pickWeb').disabled", 105);
+  if (process.env.TAPNOTE_SCAN_NEXT === '1') {
+    await run("$('[data-view=flow]').click()");
+    await until("!$('#scanBtn').disabled");
+    await run("$('#scanBtn').click()");
+    await until("$('#scanStatus').textContent.includes('3/3 previews')", 60);
+    await until("document.querySelectorAll('.previewBox img').length===3");
+    assert.ok(
+      await run(
+        "return $('#scanStatus').textContent.includes('1 from code') && $('.elabel')?.textContent==='tap Order now'",
+      ),
+    );
+    await run("$('[data-view=live]').click()");
+  }
   await run("$('#pickWeb').click()");
   await until("$('#pickWeb').getAttribute('aria-pressed')==='true'");
   const box = await run("return $('#liveWeb').getBoundingClientRect().toJSON()");

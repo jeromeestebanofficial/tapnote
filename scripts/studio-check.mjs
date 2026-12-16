@@ -117,7 +117,12 @@ if (process.argv[1] === self) {
     assert.match(notes[0].text, /API: POST \/api\/orders/);
     assert.equal(notes[1].text, 'Change the field');
     const links = (await client.getFlow()).links;
-    assert.equal(links.length, 5);
+    assert.equal(links.length, 6);
+    const buy = links.find((l) => l.from === 'order' && l.trigger === 'tap Buy');
+    assert.equal(buy.to, 'receipt');
+    assert.equal(buy.inferred, true);
+    assert.ok(Math.abs(buy.anchor.x - 180 / 1440) < 0.002);
+    assert.ok(Math.abs(buy.anchor.y - 230 / 900) < 0.002);
     const order = links.find((l) => l.from === 'receipt' && l.to === 'order');
     assert.equal(order.trigger, 'tap View order');
     assert.ok(Math.abs(order.anchor.x - 200 / 1440) < 0.002);

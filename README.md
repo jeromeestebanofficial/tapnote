@@ -1,7 +1,7 @@
 # tapnote
 
-[![CI](https://github.com/jeromeestebanofficial/tapnote/actions/workflows/ci.yml/badge.svg)](https://github.com/jeromeestebanofficial/tapnote/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI on GitHub Actions](docs/badges/ci.svg)](https://github.com/jeromeestebanofficial/tapnote/actions/workflows/ci.yml)
+[![License: MIT](docs/badges/license.svg)](LICENSE)
 
 **Point at any element in your running app, say what should happen, and your AI coding agent builds it.**
 
@@ -332,11 +332,15 @@ Install Android SDK platform-tools and set `ANDROID_HOME` or put `adb` on PATH. 
 
 **Scan routes** discovers source routes and captures previews through a separate local frame. Start your development server and choose **Flow → Scan routes**. Tapnote uses the selected local Live App origin or the first allowed local origin. Progress shows captured pages and component links. Hover over the result for skipped routes. Select a page to reveal shared sidebar and back links. A scan runs independently of passive recording and replaces the captured page images. Cancel ends the scan and retains completed images.
 
-![Flow Studio showing Tuluyan’s Home, Listing and Owner dashboard previews with component wires between them.](docs/screenshots/flow.png)
+![Tuluyan’s Flow map with 3 pages and 11 links. Gold wires connect listing titles on Home and the View listing button on the Owner dashboard to the Listing page.](docs/screenshots/flow.png)
 
 For web apps with the overlay, the scanner visits local pages and measures links and elements marked with `data-tapnote-to="/destination"`. It uses a real link such as `/listings/sampaguita-house/` to preview a dynamic route like `/listings/:slug`. Each route gets one card. Multiple listing buttons can point to that card from their own positions. Select the source card to reveal shared header and navigation links.
 
-Use a development environment with safe GET routes. The scanner reads up to 100 links per page and expands the preview up to 3,600 CSS pixels tall. Dynamic pages without a linked example, redirects to a different page, hidden controls and JavaScript-only actions may need manual wiring. Run **Scan routes** again after layout changes. Live App preserves scanned previews with pinned links so a different viewport won’t move the pins.
+**JavaScript navigation.** Scan routes inspects visible controls for direct click handlers such as `router.push('/dashboard')`, `router.replace('/login')`, `navigate('/orders')` and `window.location.href = '/settings'`. It can also match a template like ``router.push(`/orders/${order.id}`)`` to `/orders/:id`. These links count as **from code**. Tapnote reads the handler without clicking the control. An explicit `data-tapnote-to` takes priority.
+
+**Dynamic pages without visible links.** If a route still has no sample, Tapnote looks for concrete paths in project navigation code, literal collections rendered with `.map()`, and Next.js `generateStaticParams` or `getStaticPaths` declarations. It can follow a relative named import to a local array. It reads source without executing those functions or guessing IDs. A sample provides a preview. A wire also needs a visible source control.
+
+Use a development environment with safe GET routes. The scanner reads up to 100 links per page and expands the preview up to 3,600 CSS pixels tall. IDs available only from an API, hidden controls, redirects, delegated listeners and conditional or minified handlers may still need a live visit or explicit mapping. Run **Scan routes** again after layout changes. Live App preserves scanned previews with pinned links so a different viewport won’t move the pins.
 
 For Flutter web, use `package:tapnote_flutter/scan.dart` in a debug-only branch before initializing production services. When `TapnoteScan.requested` is true, mount `TapnoteScan` with your app package name, a sample router and local fixture data. Keep widget creation tracking on. Reuse the app's own route definitions in the gallery so nested pages are found too.
 

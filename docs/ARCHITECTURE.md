@@ -72,6 +72,7 @@ API endpoints except `/api/health` and `/api/pair` need `Authorization: Bearer <
 | GET | `/api/shots/:file` | `?token=` (screenshots in `.tapnote/shots/`) |
 | GET · PUT | `/api/flow` | GET also with a device key. `{ flow }`. The daemon also updates it itself: a finished note with `linkTo` turns its `pending` link into `built` |
 | POST | `/api/flow/scan` | Scans the project's routes and adds new ones as `found` pages. Returns `{ flow, found, added }` |
+| POST | `/api/studio/scan-samples` | Dashboard only. Checks the selected origin before and after static analysis. `core/web-samples.ts` uses Babel to extract concrete examples for known dynamic routes from bounded project sources. The overlay separately measures rendered click targets and returns inferred paths and pins without sending handler code. |
 | POST | `/api/flow/visit` | **Device key too.** `{ from, to, trigger? }` addresses from the web overlay. Matches them to pages by route (static routes win over `:param` ones). Adds a `built` link with `recorded: true`, or turns a `planned`/`pending` link built. Sends `flow` and `recorded` events. Does nothing while recording is off |
 | PUT | `/api/flow/recording` | `{ recording }` turns recording on or off (in memory, on after a restart; also in `GET /api/queue` and the `recording` event) |
 | GET | `/api/flow/export?format=mermaid\|markdown` | `{ format, text }`: the flow as a Mermaid flowchart, or Markdown with the diagram and tables of pages and links (`src/core/flow.ts`, same as `tapnote flow export`) |

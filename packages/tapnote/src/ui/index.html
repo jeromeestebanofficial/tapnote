@@ -1321,7 +1321,7 @@ button.linkrow:hover{background:var(--panel2)}
     });
     return [
       title,
-      el('div', { class: 'sub' }, l.status === 'pending' ? 'Your agent is building this link.' : l.status === 'planned' ? 'Planned: not in the code yet' : l.inferred ? 'Detected from the widget and its Dart navigation code. The action was not run.' : l.scanned ? 'Mapped from a preview. Navigation has not been executed.' : l.recorded ? 'Recorded while you navigated the app' : 'Works in the app'),
+      el('div', { class: 'sub' }, l.status === 'pending' ? 'Your agent is building this link.' : l.status === 'planned' ? 'Planned: not in the code yet' : l.inferred ? 'Detected from navigation code without running the action.' : l.scanned ? 'Mapped from a preview. Navigation has not been executed.' : l.recorded ? 'Recorded while you navigated the app' : 'Works in the app'),
       field('Trigger: what the user does', el('input', { 'data-f': 'trigger', value: l.trigger, maxLength: 120, placeholder: 'tap Pay', oninput: (e) => set('trigger', e.target.value) })),
       previewFor(pageById(l.from)) ? el('button',{class:'btn sm',onclick:()=>{
         fl.pinLink=l.id; toast('Click the component on '+pageName(l.from)+' to position this wire.');

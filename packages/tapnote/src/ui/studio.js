@@ -758,12 +758,31 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
     const result = await post('scan-map', { origin, routes, captures: [] });
     const routed = result.flow.pages.filter((p) => p.route);
     const pages = routed.filter((p) => p.status !== 'planned');
-    // Visit literal routes first. Only use links rendered by the app as parameter samples.
+    // Prefer rendered links. Only consult static samples if a route is still missing.
     const scheduled = new Map();
     for (const page of pages) {
       if (!hello.web || !page.route.includes(':')) scheduled.set(page, page.route);
     }
-    for (const [page, path] of scheduled) {
+    const queue = [...scheduled.keys()];
+    const schedule = (path) => {
+      if (!safeScanPath(path)) return;
+      const target = scanPageForPath(routed, path);
+      if (!target || target.status === 'planned' || scheduled.has(target)) return;
+      scheduled.set(target, path);
+      queue.push(target);
+    };
+    let checkedSource = false;
+    for (let i = 0; i < pages.length; i++) {
+      if (i === queue.length && hello.web && !checkedSource) {
+        signal.throwIfAborted();
+        checkedSource = true;
+        progress('Finding dynamic routes in project code…');
+        const { samples } = await post('scan-samples', { origin });
+        for (const sample of samples) schedule(sample);
+      }
+      const page = queue[i];
+      if (!page) break;
+      const path = scheduled.get(page);
       signal.throwIfAborted();
       progress(`Capturing ${captures.length + missed.length + 1} of ${pages.length} · ${page.name}`);
       if (!(await post('origins')).origins.includes(origin))
@@ -806,12 +825,7 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
         await save({ id: page.id, image: data.image, origin });
         captures.push({ route: page.route, links: data.links, widgets: data.widgets });
         if (hello.web) {
-          for (const link of data.links) {
-            if (!safeScanPath(link?.route)) continue;
-            const target = scanPageForPath(routed, link.route);
-            if (!target || target.status === 'planned' || scheduled.has(target)) continue;
-            scheduled.set(target, link.route);
-          }
+          for (const link of data.links) schedule(link?.route);
         }
       } catch (_error) {
         signal.throwIfAborted();

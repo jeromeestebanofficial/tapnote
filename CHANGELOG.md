@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Scan routes detects direct JavaScript navigation handlers and finds dynamic page examples in local navigation code and Next.js static path declarations.
+
 - `tapnote autorun on|off`: every `tapnote` start launches the project's dev server, opens Live App with the running app and adds routes found in the code to Flow. Saved per project in the user profile, never in the repository. `--no-run-project` skips it once.
 - The terminal reports when a launched app is ready, or why it stopped.
 - `BROWSER=none` prints the dashboard link instead of opening a browser.

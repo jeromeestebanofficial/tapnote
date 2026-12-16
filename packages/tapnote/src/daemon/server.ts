@@ -25,6 +25,7 @@ import { Queue } from '../core/queue.js';
 import { addFoundPages, scanRoutes } from '../core/scan.js';
 import { Anchor, NewNote, NOTE_STATUSES, type NoteStatus } from '../core/schema.js';
 import { projectRelative } from '../core/source.js';
+import { webSamples } from '../core/web-samples.js';
 import { MAX_FILES, MAX_PATH, MAX_QUESTION, MAX_SUMMARY, OUTPUT_LIMIT, tail } from '../core/worker-limits.js';
 import { Agents, McpTarget, Presence, StartWorker } from './agents.js';
 import { TapnoteClient } from './client.js';
@@ -199,6 +200,21 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   );
   const studios = async () => previewOrigins(await configuredOrigins(), port);
   const routes: Route[] = [
+    {
+      method: 'POST',
+      pattern: /^\/api\/studio\/scan-samples$/,
+      handler: async (ctx) => {
+        const { origin } = parseOrThrow(
+          z.object({ origin: z.string() }).strict(),
+          await ctx.body(),
+          'Samples',
+        );
+        await requireOrigin(origin);
+        const samples = await webSamples(paths.root, await readFlow(paths));
+        await requireOrigin(origin);
+        return { samples };
+      },
+    },
     {
       method: 'POST',
       pattern: /^\/api\/studio\/project$/,

@@ -857,6 +857,43 @@ textarea.err{border-color:var(--red)}
         studioOrigin,
       );
   }
+
+  // Inspect only the handler already bound to the element. No clicks, evaluation or
+  // handler source leave the frame. Reject branches and unrelated calls.
+  function handlerRoute(node) {
+    const props = Object.keys(node).find((key) => key.startsWith('__reactProps$'));
+    const vue = Object.getOwnPropertySymbols(node).find((key) => key.description === '_vei');
+    const click =
+      (props && node[props]?.onClick) ??
+      fiberOf(node)?.memoizedProps?.onClick ??
+      (vue && node[vue]?.onClick?.value) ??
+      node.onclick;
+    if (typeof click !== 'function') return;
+    const text = Function.prototype.toString.call(click).trim();
+    if (text.length > 4096) return;
+    const body = text
+      .replace(
+        /^(?:async\s+)?(?:function(?:\s+[\w$]+)?\s*\([^()]*\)|(?:\([^()]*\)|[\w$]+)\s*=>|[\w$]+\s*\([^()]*\))\s*/,
+        '',
+      )
+      .replace(/^\{([\s\S]*)\}$/, '$1')
+      .trim()
+      .replace(/^(?:return\s+)?(?:await\s+)?/, '');
+    const match =
+      /^(?:(?:(?:this\.)?\$?router|Router|history)\.(?:push|replace)|navigate|(?:window\.)?location\.(?:assign|replace))\s*\(\s*(['"`])([^'"`\\]+)\1\s*\)\s*;?$/.exec(
+        body,
+      ) ??
+      /^(?:window\.)?location(?:\.href)?\s*=\s*(['"`])([^'"`\\]+)\1\s*;?$/.exec(body) ??
+      /^(?:window\.)?history\.(?:pushState|replaceState)\(\s*(?:null|\{\})\s*,\s*['"]{2}\s*,\s*(['"`])([^'"`\\]+)\1\s*\)\s*;?$/.exec(
+        body,
+      );
+    if (!match) return;
+    let path = match[2].split(/[?#]/)[0];
+    if (match[1] === '`') path = path.replace(/\/\$\{[\w$.]+\}(?=\/|$)/g, '/:value');
+    if (path.length > 512 || !/^\/(?!\/)(?:[\w./-]|:value)*$/.test(path) || /\/\.\.?(?:\/|$)/.test(path))
+      return;
+    return path;
+  }
   let scanRequest;
   async function scanPage(event) {
     const { id, route } = event.data;
@@ -879,8 +916,19 @@ textarea.err{border-color:var(--red)}
     );
     if (!event.data.finalSize && height > innerHeight) return reply({ height, viewport: innerHeight });
     const links = [];
-    for (const node of document.querySelectorAll('a[href],[data-tapnote-to]')) {
-      const target = node.getAttribute('data-tapnote-to') || node.getAttribute('href');
+    for (const node of document.querySelectorAll(
+      'a[href],[data-tapnote-to],button,[role="button"],[onclick],input[type=button],[tabindex],div,span,li,article',
+    )) {
+      if (node.matches(':disabled,[aria-disabled="true"]')) continue;
+      const explicit = node.getAttribute('data-tapnote-to') || node.getAttribute('href');
+      let target = explicit;
+      if (!target) {
+        try {
+          target = handlerRoute(node);
+        } catch {
+          continue;
+        }
+      }
       if (!target || !URL.canParse(target, document.baseURI) || node.hasAttribute('download')) continue;
       const url = new URL(target, document.baseURI);
       const r = node.getBoundingClientRect(),
@@ -897,11 +945,12 @@ textarea.err{border-color:var(--red)}
         !node.contains(document.elementFromPoint(x * innerWidth, y * innerHeight))
       )
         continue;
-      if (url.pathname.length > 512 || !/^\/(?!\/)[\w/.-]*$/.test(url.pathname)) continue;
+      if (explicit && (url.pathname.length > 512 || !/^\/(?!\/)[\w/.-]*$/.test(url.pathname))) continue;
       const label = (node.getAttribute('aria-label') || node.textContent || url.pathname).trim().slice(0, 80);
       links.push({
         label: label || url.pathname.slice(0, 80),
         route: url.pathname,
+        inferred: !explicit,
         anchor: { x, y },
         shared: !!node.closest('nav, body > header, [role="banner"]'),
       });
