@@ -101,6 +101,136 @@ describe('daemon security', () => {
     expect(right.status).toBe(200);
   });
 
+  it('registers project components for the picker behind the token', async () => {
+    await mkdir(join(project.root, 'src'), { recursive: true });
+    await writeFile(
+      join(project.root, 'src', 'Card.tsx'),
+      'export function Card() {\n  return <div />;\n}\n',
+    );
+    expect((await fetch(`${daemon.url}/api/components`)).status).toBe(401);
+    const res = await fetch(`${daemon.url}/api/components`, {
+      headers: { authorization: `Bearer ${daemon.token}` },
+    });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { components: Record<string, unknown> }).components.Card).toEqual([
+      { file: 'src/Card.tsx', line: 1 },
+    ]);
+    const foreign = await fetch(`${daemon.url}/api/components`, {
+      headers: { authorization: `Bearer ${daemon.token}`, origin: 'http://evil.example' },
+    });
+    expect(foreign.status).toBe(403);
+  });
+
+  it('serves redesign mockups behind the token and removes them with the note', async () => {
+    const auth = { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' };
+    const created = await fetch(`${daemon.url}/api/notes`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ text: 'Redesign page · Home' }),
+    });
+    const { note } = (await created.json()) as { note: { id: number } };
+    const folder = join(project.root, '.tapnote', 'proposals', `note-${note.id}`);
+    await mkdir(join(folder, 'option-3.html'), { recursive: true });
+    await writeFile(join(folder, 'option-2.html'), '<title>Option 2 · Bold</title>');
+    await writeFile(join(folder, 'option-1.html'), '<title>Option 1 · Calm</title>');
+    await writeFile(join(folder, 'notes.html'), 'ignored');
+    await writeFile(join(folder, 'option-4.html'), ' ');
+    const url = `${daemon.url}/api/notes/${note.id}/proposals`;
+    expect((await fetch(url)).status).toBe(401);
+    const res = await fetch(url, { headers: auth });
+    const { proposals, drafts } = (await res.json()) as {
+      proposals: { name: string; path: string; html: string }[];
+      drafts: unknown[];
+    };
+    expect(drafts).toEqual([]);
+    expect(proposals).toEqual([
+      {
+        name: 'option-1.html',
+        path: `.tapnote/proposals/note-${note.id}/option-1.html`,
+        html: '<title>Option 1 · Calm</title>',
+      },
+      {
+        name: 'option-2.html',
+        path: `.tapnote/proposals/note-${note.id}/option-2.html`,
+        html: '<title>Option 2 · Bold</title>',
+      },
+    ]);
+    expect((await fetch(`${daemon.url}/api/notes/999/proposals`, { headers: auth })).status).toBe(404);
+    await fetch(`${daemon.url}/api/notes/${note.id}`, { method: 'DELETE', headers: auth });
+    expect(existsSync(folder)).toBe(false);
+    expect(await readFile(join(project.root, '.tapnote', '.gitignore'), 'utf8')).toMatch(/^proposals\/$/m);
+  });
+
+  it('lists redesign drafts built in the app and removes only their draft files with the note', async () => {
+    const auth = { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' };
+    const created = await fetch(`${daemon.url}/api/notes`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ text: 'Redesign page · Home' }),
+    });
+    const { note } = (await created.json()) as { note: { id: number } };
+    const draftDir = join(project.root, 'app', 'tapnote-draft', `note-${note.id}`, 'option-1');
+    await mkdir(draftDir, { recursive: true });
+    await writeFile(join(draftDir, 'page.tsx'), 'export default function Draft() {}');
+    await writeFile(join(project.root, 'app', 'page.tsx'), 'real page');
+    const folder = join(project.root, '.tapnote', 'proposals', `note-${note.id}`);
+    await mkdir(folder, { recursive: true });
+    await writeFile(
+      join(folder, 'drafts.json'),
+      JSON.stringify([
+        { option: 2, title: 'Bold', summary: 'Big hero.', path: '//evil.example/x', files: [] },
+        {
+          option: 1,
+          title: 'Calm',
+          summary: 'Quiet list.',
+          path: `/tapnote-draft/note-${note.id}/option-1`,
+          files: [`app/tapnote-draft/note-${note.id}/option-1/page.tsx`, 'app/page.tsx', '../outside.txt'],
+        },
+      ]),
+    );
+    const res = await fetch(`${daemon.url}/api/notes/${note.id}/proposals`, { headers: auth });
+    const { drafts } = (await res.json()) as { drafts: unknown[] };
+    expect(drafts).toEqual([
+      {
+        option: 1,
+        title: 'Calm',
+        summary: 'Quiet list.',
+        path: `/tapnote-draft/note-${note.id}/option-1`,
+        files: [`app/tapnote-draft/note-${note.id}/option-1/page.tsx`],
+      },
+    ]);
+    await fetch(`${daemon.url}/api/notes/${note.id}`, { method: 'DELETE', headers: auth });
+    expect(existsSync(join(project.root, 'app', 'tapnote-draft'))).toBe(false);
+    expect(await readFile(join(project.root, 'app', 'page.tsx'), 'utf8')).toBe('real page');
+    expect(existsSync(folder)).toBe(false);
+  });
+
+  it('serves and removes Flutter drafts under a tapnote_draft folder', async () => {
+    const auth = { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' };
+    const created = await fetch(`${daemon.url}/api/notes`, {
+      method: 'POST',
+      headers: auth,
+      body: JSON.stringify({ text: 'Redesign page · Today' }),
+    });
+    const { note } = (await created.json()) as { note: { id: number } };
+    const file = `lib/tapnote_draft/note_${note.id}/option_1.dart`;
+    await mkdir(join(project.root, 'lib', 'tapnote_draft', `note_${note.id}`), { recursive: true });
+    await writeFile(join(project.root, file), 'class TapnoteDraft {}');
+    const folder = join(project.root, '.tapnote', 'proposals', `note-${note.id}`);
+    await mkdir(folder, { recursive: true });
+    const path = `/?tapnote-draft=note-${note.id}-option-1`;
+    await writeFile(
+      join(folder, 'drafts.json'),
+      JSON.stringify([{ option: 1, title: 'Calm', path, files: [file] }]),
+    );
+    const res = await fetch(`${daemon.url}/api/notes/${note.id}/proposals`, { headers: auth });
+    const { drafts } = (await res.json()) as { drafts: { path: string; files: string[] }[] };
+    expect(drafts.map((d) => [d.path, d.files])).toEqual([[path, [file]]]);
+    await fetch(`${daemon.url}/api/notes/${note.id}`, { method: 'DELETE', headers: auth });
+    expect(existsSync(join(project.root, 'lib', 'tapnote_draft'))).toBe(false);
+    expect(existsSync(join(project.root, 'lib'))).toBe(true);
+  });
+
   it('serves the Inbox app at the root address with a strict content policy', async () => {
     const res = await fetch(`${daemon.url}/`);
     expect(res.status).toBe(200);
@@ -139,6 +269,18 @@ describe('daemon security', () => {
     expect(await client.getOutput(note.id)).toBe('step 1\nstep 2\n');
     await client.requeue(note.id);
     expect(await client.getOutput(note.id)).toBe('');
+  });
+
+  it('redoes a finished note over the API and refuses one that is not done', async () => {
+    const client = new TapnoteClient(daemon.url, daemon.token);
+    const note = await client.addNote({ text: 'make it blue' });
+    await expect(client.redo(note.id)).rejects.toMatchObject({ code: 'CONFLICT' });
+    const { note: owner } = await client.claim({ worker: 'test' });
+    if (!owner) throw new Error('Expected claim');
+    await client.complete(note.id, { summary: 'Made it red' }, owner.claim);
+    const redone = await client.redo(note.id, 'Blue please');
+    expect(redone).toMatchObject({ status: 'queued' });
+    expect(redone.exchanges.at(-1)?.answer).toBe('Blue please');
   });
 
   it('keeps the claim private and rejects stale output after same-name reassignment', async () => {
@@ -376,6 +518,62 @@ describe('daemon security', () => {
     expect(await shots()).toBe(1);
     await new TapnoteClient(daemon.url, daemon.token).removeNote(note.id);
     expect(await shots()).toBe(0);
+  });
+
+  it('stores a before-and-after proof for a done note and deletes its picture when the note runs again', async () => {
+    const { shotsDir } = tapnotePaths(project.root);
+    const shots = async () => (existsSync(shotsDir) ? (await readdir(shotsDir)).length : 0);
+    const post = (path: string, body: unknown) =>
+      fetch(`${daemon.url}${path}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${daemon.token}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const screenshot = `data:image/png;base64,${Buffer.from('png').toString('base64')}`;
+    const client = new TapnoteClient(daemon.url, daemon.token);
+    const note = await client.addNote({
+      text: 'round corners',
+      target: { url: '/orders?tab=pay', viewport: { width: 1280, height: 800 }, selector: 'button' },
+    });
+    expect(note.target.url).toBe('/orders?tab=pay');
+    // Only a done note can be checked, and a refused proof leaves no picture behind.
+    expect((await post(`/api/notes/${note.id}/proof`, { screenshot, found: true })).status).toBe(409);
+    expect(await shots()).toBe(0);
+
+    const { note: claimed } = await client.claim({ worker: 'test' });
+    await client.complete(note.id, { summary: 'Rounded' }, claimed?.claim);
+    const res = await post(`/api/notes/${note.id}/proof`, { screenshot, found: true });
+    expect(res.status).toBe(200);
+    const { note: proven } = (await res.json()) as { note: { proof: { after: string; found: boolean } } };
+    expect(proven.proof.found).toBe(true);
+    expect(await shots()).toBe(1);
+
+    // A recheck names the later note that finished; a note cannot break itself, and nothing is saved.
+    expect(
+      (await post(`/api/notes/${note.id}/proof`, { screenshot, found: false, afterNote: note.id })).status,
+    ).toBe(400);
+    expect(await shots()).toBe(1);
+
+    // Checking again replaces the picture.
+    await post(`/api/notes/${note.id}/proof`, { found: false });
+    expect((await client.getNote(note.id)).proof).toMatchObject({ found: false });
+    expect(await shots()).toBe(0);
+
+    await post(`/api/notes/${note.id}/proof`, { screenshot, found: true });
+    expect(await shots()).toBe(1);
+    await post(`/api/notes/${note.id}/redo`, {});
+    expect((await client.getNote(note.id)).proof).toBeUndefined();
+    expect(await shots()).toBe(0);
+  });
+
+  it('refuses a page address that leaves the app', async () => {
+    const client = new TapnoteClient(daemon.url, daemon.token);
+    await expect(client.addNote({ text: 'x', target: { url: '//evil.test/a' } })).rejects.toThrow(
+      /path inside the app/,
+    );
+    await expect(client.addNote({ text: 'x', target: { url: 'https://evil.test' } })).rejects.toThrow(
+      /path inside the app/,
+    );
   });
 
   it('retries an idle queue after storage recovers and retains the screenshot', async () => {

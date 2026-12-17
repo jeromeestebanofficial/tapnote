@@ -24,7 +24,7 @@ In **Flow**, choose **Scan routes** to capture page previews and map navigation.
 
 ## Redesign one page
 
-Choose **Redesign page** in a connected Live app preview or select a page in Flow. Pick a style, add preferences and optionally attach the saved preview. Review the instructions, then choose **Queue redesign**. Your connected coding agent can start editing immediately. Track progress in Inbox and check the result in Live app.
+Choose **Redesign page** in a connected Live app preview or select a page in Flow. Pick a style, add preferences and optionally attach the saved preview. Review the instructions, then choose **Request mockups**. Your coding agent builds at least two draft versions of the whole page from your app's own components and styles, and Inbox shows them live from your dev server. Pick one with **Apply this design**, or describe changes, and only then does the agent edit the page. Check the result in Live app.
 
 ## Privacy
 

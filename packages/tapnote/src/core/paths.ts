@@ -11,6 +11,8 @@ export interface TapnotePaths {
   dir: string;
   notesDir: string;
   shotsDir: string;
+  /** Page redesign mockups written by the coding agent, one folder per note. */
+  proposalsDir: string;
   config: string;
   flow: string;
   /** Written by the running daemon: port, pid and access token. Never committed. */
@@ -27,6 +29,7 @@ export function tapnotePaths(root: string): TapnotePaths {
     dir,
     notesDir: join(dir, 'notes'),
     shotsDir: join(dir, 'shots'),
+    proposalsDir: join(dir, 'proposals'),
     config: join(dir, 'config.json'),
     flow: join(dir, 'flow.json'),
     runtime: join(dir, 'runtime.json'),

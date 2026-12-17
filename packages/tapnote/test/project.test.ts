@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import { createServer, type Server } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { free, ProjectRunner } from '../src/daemon/project.js';
+import { free, ProjectRunner, usualPort } from '../src/daemon/project.js';
 import { tempProject } from './helpers.js';
 
 describe('temporary preview origin', () => {
@@ -35,6 +35,59 @@ describe('temporary preview origin', () => {
     const base = Number(new URL(project.candidate()).port);
     project.candidate = (offset = 0) => `http://127.0.0.1:${offset < 400 ? 4711 : base}`;
     expect(await project.temporaryOrigin(4711)).toBe(`http://127.0.0.1:${base}`);
+  });
+});
+
+describe('usual preview address', () => {
+  it('reads the port from the dev script or vite.config, else uses the framework default', async () => {
+    const fixture = await tempProject();
+    try {
+      const cwd = fixture.root;
+      const dev = (script: string) =>
+        writeFile(join(cwd, 'package.json'), JSON.stringify({ scripts: { dev: script } }));
+      await dev('next dev');
+      expect(await usualPort({ cwd, kind: 'Next.js' })).toBe(3000);
+      await dev('next dev -p 3456');
+      expect(await usualPort({ cwd, kind: 'Next.js' })).toBe(3456);
+      await dev('vite --port=4321');
+      expect(await usualPort({ cwd, kind: 'Vite' })).toBe(4321);
+      await dev('vite');
+      expect(await usualPort({ cwd, kind: 'Vite' })).toBe(5173);
+      await writeFile(join(cwd, 'vite.config.ts'), 'export default { server: { host: true, port: 8080 } }');
+      expect(await usualPort({ cwd, kind: 'Vite' })).toBe(8080);
+      expect(await usualPort({ cwd, kind: 'Flutter' })).toBeUndefined();
+    } finally {
+      await fixture.cleanup();
+    }
+  });
+
+  it('runs a fresh project on localhost at its usual port, and on its own port when that is busy', async () => {
+    const fixture = await tempProject();
+    const busy = createServer();
+    try {
+      await new Promise<void>((done) => busy.listen(0, '127.0.0.1', done));
+      const taken = (busy.address() as { port: number }).port;
+      const probe = createServer();
+      await new Promise<void>((done) => probe.listen(0, '127.0.0.1', done));
+      const open = (probe.address() as { port: number }).port;
+      await new Promise<void>((done) => probe.close(() => done()));
+
+      const project = new ProjectRunner(fixture.root, 'c3d4'.padEnd(64, '0'), () => false);
+      const dev = (port: number) =>
+        writeFile(
+          join(fixture.root, 'package.json'),
+          JSON.stringify({ scripts: { dev: `next dev -p ${port}` } }),
+        );
+      await dev(open);
+      expect(await project.temporaryOrigin(4711)).toBe(`http://localhost:${open}`);
+      expect(await project.previewOrigins(4711)).toContain(`http://localhost:${open}`);
+      await dev(taken);
+      expect(await project.temporaryOrigin(4711)).toBe(project.candidate());
+      expect(project.candidate()).toMatch(/^http:\/\/localhost:\d+$/);
+    } finally {
+      await new Promise<void>((done) => busy.close(() => done()));
+      await fixture.cleanup();
+    }
   });
 });
 

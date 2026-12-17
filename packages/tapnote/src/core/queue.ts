@@ -6,7 +6,12 @@ import { parseOrThrow } from './config.js';
 import { TapnoteError } from './errors.js';
 import { readJson, writeJson } from './fs.js';
 import { type TapnotePaths, tapnotePaths } from './paths.js';
-import { NewNote, Note, type NoteStatus } from './schema.js';
+import { NewNote, Note, type NoteStatus, type Proof } from './schema.js';
+
+const SHOT_FILE = /^shots\/shot-\d+-[a-f0-9]{8}\.(png|jpg|webp)$/;
+/** Every image a note refers to: the screenshot and the after picture of its proof. */
+const shotsOf = (note: Note): string[] =>
+  [note.target.screenshot, note.proof?.after].filter((s): s is string => !!s);
 
 export type QueueEvent =
   { type: 'note'; note: Note } | { type: 'removed'; id: number } | { type: 'paused'; paused: boolean };
@@ -52,7 +57,7 @@ export class Queue {
   private readonly dirty = new Set<number>();
   /** Only clean up daemon-generated files whose notes have been explicitly removed. */
   private readonly retiredShots = new Set<string>();
-  private readonly savedShots = new Map<number, string>();
+  private readonly savedShots = new Map<number, string[]>();
   private writes: Promise<void> = Promise.resolve();
   private retryTimer?: NodeJS.Timeout;
   private retryDelay = 1000;
@@ -81,7 +86,7 @@ export class Queue {
       try {
         const note = parseOrThrow(Note, await readJson(join(this.paths.notesDir, file)), `notes/${file}`);
         this.notes.set(note.id, note);
-        if (note.target.screenshot) this.savedShots.set(note.id, note.target.screenshot);
+        if (shotsOf(note).length) this.savedShots.set(note.id, shotsOf(note));
       } catch (error) {
         this.warnings.push(`Skipped .tapnote/notes/${file}: ${(error as Error).message}`);
       }
@@ -223,6 +228,7 @@ export class Queue {
   ): Promise<Note> {
     const note = this.requireClaim(this.requireStatus(id, ['running'], 'complete'), claim);
     const summary = result.summary.trim() || 'Done';
+    this.dropProof(note);
     this.change(note, {
       status: 'done',
       finishedAt: this.stamp(),
@@ -269,6 +275,7 @@ export class Queue {
     const notMine = note.status !== 'running' || this.activeClaim !== claim;
     if (claim !== undefined && notMine) return structuredClone(note);
     if (note.status === 'queued') return structuredClone(note);
+    this.dropProof(note);
     this.change(note, {
       status: 'queued',
       rank: this.frontRank(),
@@ -277,6 +284,66 @@ export class Queue {
       finishedAt: undefined,
       result: undefined,
     });
+    await this.save(id);
+    return structuredClone(note);
+  }
+
+  /**
+   * The developer rejects a finished note's result. The rejected attempt and the developer's
+   * feedback go into the note's history, so the next worker undoes it and tries again.
+   */
+  async redo(id: number, feedback?: string): Promise<Note> {
+    const note = this.requireStatus(id, ['done'], 'redo');
+    const files = note.result?.filesChanged ?? [];
+    const summary = note.result?.summary?.trim();
+    const question = [
+      'The developer rejected the previous attempt and asked for a redo.',
+      summary ? `Previous result: ${summary}` : '',
+      files.length ? `Files it changed: ${files.join(', ')}` : '',
+      'Undo those changes (only the parts made for this note), then do the request again a different way.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+    const stamp = this.stamp();
+    this.dropProof(note);
+    this.change(note, {
+      status: 'queued',
+      rank: this.frontRank(),
+      exchanges: [
+        ...note.exchanges,
+        { question, answer: feedback?.trim() || 'No extra feedback.', askedAt: stamp, answeredAt: stamp },
+      ],
+      worker: undefined,
+      startedAt: undefined,
+      finishedAt: undefined,
+      result: undefined,
+    });
+    await this.save(id);
+    return structuredClone(note);
+  }
+
+  /**
+   * Stores the before-and-after check of a done note. `after` is a screenshot the daemon already
+   * saved; the previous one is deleted. `afterNote` marks a recheck made because that later note
+   * finished.
+   */
+  async setProof(
+    id: number,
+    { after, found, afterNote }: { after?: string; found: boolean; afterNote?: number },
+  ): Promise<Note> {
+    const note = this.requireStatus(id, ['done'], 'check');
+    if (after && !SHOT_FILE.test(after))
+      throw new TapnoteError('INVALID', 'The after screenshot is not one the daemon saved.');
+    if (afterNote !== undefined && (afterNote === id || !this.notes.has(afterNote)))
+      throw new TapnoteError('INVALID', `Note #${afterNote} cannot be the later note of this check.`);
+    // Element memory: an element that was there before and is gone after a later note was broken by it.
+    const previous = note.proof;
+    const brokenBy = found ? undefined : previous?.found ? afterNote : previous?.brokenBy;
+    this.dropProof(note);
+    const proof: Proof = { found, capturedAt: this.stamp() };
+    if (after) proof.after = after;
+    if (brokenBy !== undefined) proof.brokenBy = brokenBy;
+    this.change(note, { proof });
     await this.save(id);
     return structuredClone(note);
   }
@@ -297,8 +364,7 @@ export class Queue {
       );
     }
     this.notes.delete(id);
-    const shot = note.target.screenshot;
-    if (shot && /^shots\/shot-\d+-[a-f0-9]{8}\.(png|jpg|webp)$/.test(shot)) this.retiredShots.add(shot);
+    for (const shot of shotsOf(note)) this.retire(shot);
     this.dirty.add(id);
     this.emit({ type: 'removed', id });
     await this.save(id);
@@ -341,7 +407,7 @@ export class Queue {
         // Writes the note as it is now, so a retry never brings back an older version.
         if (!note) await rm(file, { force: true });
         else await writeJson(file, structuredClone(note));
-        if (note?.target.screenshot) this.savedShots.set(id, note.target.screenshot);
+        if (note && shotsOf(note).length) this.savedShots.set(id, shotsOf(note));
         else this.savedShots.delete(id);
       } catch (error) {
         this.dirty.add(id);
@@ -352,11 +418,11 @@ export class Queue {
     }
     // A failed deletion may still reference the image on disk, even after the ID is reused.
     for (const shot of [...this.retiredShots]) {
-      if ([...this.notes.values()].some((note) => note.target.screenshot === shot)) {
+      if ([...this.notes.values()].some((note) => shotsOf(note).includes(shot))) {
         this.retiredShots.delete(shot);
         continue;
       }
-      if ([...this.savedShots.values()].includes(shot)) continue;
+      if ([...this.savedShots.values()].some((shots) => shots.includes(shot))) continue;
       try {
         await rm(join(this.paths.dir, shot), { force: true });
         this.retiredShots.delete(shot);
@@ -416,6 +482,16 @@ export class Queue {
       );
     }
     return note;
+  }
+
+  private retire(shot: string): void {
+    if (SHOT_FILE.test(shot)) this.retiredShots.add(shot);
+  }
+
+  /** Forgets a note's proof and deletes its picture once the note is saved without it. */
+  private dropProof(note: Note): void {
+    if (note.proof?.after) this.retire(note.proof.after);
+    delete note.proof;
   }
 
   private change(note: Note, patch: Partial<Note>): Note {

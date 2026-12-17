@@ -1,6 +1,6 @@
 # @tapnote/web
 
-tapnote for web apps. In development, hold **Alt and right-click** any element (or click the yellow bubble, or press **Alt+Shift+T** and click), write what should happen, and press **Ctrl + Enter**. The note goes to your tapnote queue with:
+tapnote for web apps. In development, hold **Alt and right-click** any element (or click the yellow bubble, or press **Alt+Shift+T** and click), write what should happen, and press **Ctrl + Enter**. To point at several elements at once, drag a box around them instead of clicking (hold **Shift** for a circle). The note goes to your tapnote queue with:
 
 - the component name (React, Vue, Svelte),
 - the source file and line,

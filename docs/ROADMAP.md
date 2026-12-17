@@ -10,6 +10,7 @@ tapnote is built in phases. Each phase ships something usable and tested on its 
 | **4. Flutter adapter** | Dart package with inspector locations, two-finger hold, bubble and six-digit pairing. Android emulator trial complete. Shake and QR pairing remain open. | Core working |
 | **5. React Native + screenshot mode** | React Native and Expo package, navigation visits and Inbox screenshot cropping for any app. | Android Expo and Edge verified. iOS and optional native capture untested. |
 | **5.2. Live App Studio** | Interactive web preview, viewport controls, element picker, Android screen and controls, annotations, split previews, live status, Flow recording and shared queue | Verified in Edge with an Android emulator. Physical device trial pending. |
+| **5.3. Proof** | Before and after picture of each finished web note, with the clicks that led to the element replayed, and each done note re-checked after later notes with a Broken warning (element memory) (done). Next: undo a single note from file snapshots | In progress |
 | **6. Release** | Docs site, demo GIF, example apps, npm and pub.dev publishing | Planned |
 
 ## Decisions so far

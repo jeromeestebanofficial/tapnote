@@ -68,6 +68,11 @@ if (process.argv[1] === self) {
     assert.equal(notes[0].target.selector, '#buy');
     assert.equal(notes[0].target.platform, 'web');
     assert.equal(notes[0].target.component, 'OrderButton');
+    // React 19 has no _debugSource: the registered component supplies the file.
+    assert.deepEqual(notes[0].target.source, {
+      file: pages ? 'pages/index.jsx' : 'src/app/page.jsx',
+      line: 3,
+    });
     if (!pages) assert.equal(await readFile(join(dir, 'layout.jsx'), 'utf8'), layout);
     assert.equal(await readFile(join(root, 'package.json'), 'utf8'), pkg);
     assert.ok(!existsSync(join(root, 'next.config.js')));

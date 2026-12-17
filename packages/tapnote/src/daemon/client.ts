@@ -111,6 +111,11 @@ export class TapnoteClient {
     ).note;
   }
 
+  /** Rejects a finished note's result and queues it again with the developer's feedback. */
+  async redo(id: number, feedback?: string): Promise<Note> {
+    return (await this.request<{ note: Note }>('POST', `/api/notes/${id}/redo`, { feedback })).note;
+  }
+
   async checkClaim(id: number, claim: string): Promise<void> {
     await this.request('POST', `/api/notes/${id}/check-claim`, { claim });
   }

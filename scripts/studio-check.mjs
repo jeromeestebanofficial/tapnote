@@ -119,7 +119,10 @@ if (process.argv[1] === self) {
     assert.equal(liveDesign.target.platform, 'web');
     assert.equal(liveDesign.target.screenshot, undefined);
     assert.match(liveDesign.text, /Fresh take/);
-    assert.match(liveDesign.text, /permissions, event handlers and navigation/);
+    assert.match(liveDesign.text, /permissions, handlers, navigation/);
+    assert.match(liveDesign.text, /Never change the real page before the developer chooses a draft/);
+    assert.match(liveDesign.text, /Each option is a real, working draft page in the app/);
+    assert.match(liveDesign.text, /lib\/tapnote_draft\/note_<id>\/option_1.dart/);
     assert.ok(liveDesign.text.length <= 4000);
     assert.equal(notes.filter((n) => n.status === 'done').length, 1);
     assert.equal(notes[0].target.source.file, 'src/App.tsx');

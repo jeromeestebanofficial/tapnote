@@ -1,6 +1,6 @@
 {
   "name": "tapnote",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Point at any element in your running app, say what should happen, and your AI coding agent builds it.",
   "keywords": [
     "ai",

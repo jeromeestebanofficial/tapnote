@@ -6,6 +6,7 @@ import { networkInterfaces } from 'node:os';
 import { basename, join } from 'node:path';
 import { URL } from 'node:url';
 import { z } from 'zod';
+import { type ComponentIndex, componentIndex } from '../core/components.js';
 import { loadConfig, parseOrThrow, readFlow, writeFlow } from '../core/config.js';
 import { type DeviceInfo, Devices, PairBody } from '../core/devices.js';
 import { TapnoteError } from '../core/errors.js';
@@ -21,6 +22,7 @@ import {
 import { readJson, writeJson } from '../core/fs.js';
 import { inferNavigation } from '../core/navigation.js';
 import { type TapnotePaths, tapnotePaths } from '../core/paths.js';
+import { ignoreProposals, readDrafts, readProposals, removeProposals } from '../core/proposals.js';
 import { Queue } from '../core/queue.js';
 import { addFoundPages, scanRoutes } from '../core/scan.js';
 import { Anchor, NewNote, NOTE_STATUSES, type NoteStatus } from '../core/schema.js';
@@ -109,6 +111,13 @@ const CompleteBody = z.object({
 const AskBody = z.object({ question: z.string().min(1).max(MAX_QUESTION), claim: ClaimId });
 const ClaimOnlyBody = z.object({ claim: ClaimId }).default({});
 const ReplyBody = z.object({ answer: z.string().min(1).max(4000) });
+const RedoBody = z.object({ feedback: z.string().max(4000).optional() }).default({});
+const ProofBody = z.object({
+  screenshot: z.string().optional(),
+  found: z.boolean(),
+  /** A recheck made because this later note finished (element memory). */
+  afterNote: z.number().int().positive().optional(),
+});
 const OutputBody = z.object({ chunk: z.string().max(100_000), claim: ClaimId });
 
 interface Context {
@@ -144,11 +153,24 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
   const paths = tapnotePaths(options.root);
   const config = await loadConfig(paths);
   await assertNotRunning(paths);
+  await ignoreProposals(paths).catch(() => {});
 
   const queue = await Queue.open(paths.root, { autoRun: config.autoRun });
   const devices = await Devices.open(paths);
   const token = randomBytes(24).toString('hex');
   const ownOrigins = new Set<string>();
+  // Rebuilt at most every few seconds so new components register while the developer edits.
+  let componentCache: { at: number; index: Promise<ComponentIndex> } | undefined;
+  const components = () => {
+    if (!componentCache || Date.now() - componentCache.at > 5_000) {
+      const index = componentIndex(paths.root);
+      componentCache = { at: Date.now(), index };
+      index.catch(() => {
+        if (componentCache?.index === index) componentCache = undefined;
+      });
+    }
+    return componentCache.index;
+  };
   const projectKey = createHash('sha256').update(paths.root).digest('hex');
   const project = new ProjectRunner(paths.root, projectKey, () => queue.counts().running > 0);
   // Read current permissions for external pages. An unreadable config grants no access.
@@ -470,6 +492,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       pattern: /^\/api\/notes\/(\d+)$/,
       handler: async (ctx) => {
         await queue.remove(id(ctx));
+        await removeProposals(paths, id(ctx)).catch(() => {});
         return { ok: true };
       },
     },
@@ -507,9 +530,45 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
       },
     },
     {
+      // The developer rejects a finished result: the next worker undoes it and tries again.
+      method: 'POST',
+      pattern: /^\/api\/notes\/(\d+)\/redo$/,
+      handler: async (ctx) => {
+        const body = parseOrThrow(RedoBody, (await ctx.body()) ?? {}, 'Redo request');
+        return { note: await queue.redo(id(ctx), body.feedback) };
+      },
+    },
+    {
+      // Before and after: the dashboard captured the element again on the same page once the note was done.
+      method: 'POST',
+      pattern: /^\/api\/notes\/(\d+)\/proof$/,
+      handler: async (ctx) => {
+        const body = parseOrThrow(ProofBody, (await ctx.body()) ?? {}, 'Proof');
+        queue.get(id(ctx));
+        const after = body.screenshot === undefined ? undefined : await saveShot(paths, body.screenshot);
+        try {
+          return {
+            note: await queue.setProof(id(ctx), { after, found: body.found, afterNote: body.afterNote }),
+          };
+        } catch (error) {
+          if (after) await rm(join(paths.dir, after), { force: true }).catch(() => {});
+          throw error;
+        }
+      },
+    },
+    {
       method: 'POST',
       pattern: /^\/api\/notes\/(\d+)\/move-to-front$/,
       handler: async (ctx) => ({ note: await queue.moveToFront(id(ctx)) }),
+    },
+    {
+      // Redesign mockups. The Inbox shows them in sandboxed frames without scripts.
+      method: 'GET',
+      pattern: /^\/api\/notes\/(\d+)\/proposals$/,
+      handler: async (ctx) => {
+        queue.get(id(ctx));
+        return { proposals: await readProposals(paths, id(ctx)), drafts: await readDrafts(paths, id(ctx)) };
+      },
     },
     {
       method: 'GET',
@@ -603,6 +662,12 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         broadcast('recording', { recording });
         return { recording };
       },
+    },
+    {
+      // Component registry for the overlay: picked elements resolve to the file that declares them.
+      method: 'GET',
+      pattern: /^\/api\/components$/,
+      handler: async () => ({ components: await components() }),
     },
     {
       // The web adapter reports each page change; the daemon turns it into a link of the flow.
@@ -782,7 +847,7 @@ export async function startDaemon(options: DaemonOptions): Promise<Daemon> {
         throw new TapnoteError('FORBIDDEN', 'The Inbox is only served to this machine.');
       }
       if (url.pathname === '/' && (req.method === 'GET' || req.method === 'HEAD')) {
-        const frames = (await studios()).join(' ') || (await project.temporaryOrigin(port));
+        const frames = (await studios()).join(' ') || (await project.previewOrigins(port)).join(' ');
         res.writeHead(200, {
           ...headers,
           'content-type': 'text/html; charset=utf-8',

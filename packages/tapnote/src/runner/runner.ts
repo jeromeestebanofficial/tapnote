@@ -24,7 +24,7 @@ export function buildHeadlessPrompt(note: Note, flow: Flow): string {
     'Rules:',
     '- Make only the change this request asks for. Do not refactor unrelated code.',
     '- Do not commit, push or change git state.',
-    `- If the request is unclear or needs a decision from the developer, do not edit any files. Print one line that starts with ${QUESTION_PREFIX} followed by your question, then stop.`,
+    `- If the request is unclear or needs a decision from the developer, do not edit any files, except the redesign drafts the request asks for (draft files under a tapnote-draft or tapnote_draft folder, lines marked // tapnote-draft, and files under .tapnote/proposals/). Print one line that starts with ${QUESTION_PREFIX} followed by your question, then stop.`,
     `- When you are done, print one final line that starts with ${SUMMARY_PREFIX} followed by one sentence about what you changed.`,
   ].join('\n');
 }

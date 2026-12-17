@@ -4,16 +4,55 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="no-referrer">
+<script>
+/* Theme before first paint: saved choice (light/dark) or the system setting. */
+(function(){
+  var KEY='tapnote-theme', media=matchMedia('(prefers-color-scheme: dark)');
+  function saved(){ try{ var v=localStorage.getItem(KEY); return v==='light'||v==='dark'?v:'system'; }catch(e){ return 'system'; } }
+  function apply(){
+    var pref=saved(), theme=pref==='system'?(media.matches?'dark':'light'):pref;
+    document.documentElement.dataset.theme=theme;
+    var btn=document.getElementById('themeBtn');
+    if(btn){
+      var label=pref==='system'?'System ('+theme+')':pref==='dark'?'Dark':'Light';
+      btn.dataset.pref=pref;
+      btn.setAttribute('aria-label','Theme: '+label+'. Click to change.');
+      btn.title='Theme: '+label;
+    }
+  }
+  media.addEventListener('change',apply);
+  addEventListener('storage',function(e){ if(e.key===KEY) apply(); });
+  document.addEventListener('DOMContentLoaded',function(){
+    var btn=document.getElementById('themeBtn'); if(!btn) return;
+    btn.addEventListener('click',function(){
+      var next={system:'light',light:'dark',dark:'system'}[saved()];
+      try{ next==='system'?localStorage.removeItem(KEY):localStorage.setItem(KEY,next); }catch(e){}
+      apply();
+    });
+    apply();
+  });
+  apply();
+})();
+</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 24 24%27%3E%3Crect width=%2724%27 height=%2724%27 rx=%276%27 fill=%27%23ffd24a%27/%3E%3Cpath d=%27M15 24h3a6 6 0 0 0 6-6v-3z%27 fill=%27%23c9a32f%27/%3E%3C/svg%3E">
 <title>tapnote</title>
 <style>
 :root{
-  --bg:#0d0e11; --panel:#15171c; --panel2:#1b1e25; --panel3:#232733; --line:#2a2f3a; --line2:#373d4b;
-  --text:#e9ebef; --muted:#8e95a3; --dim:#626a79;
-  --accent:#ffd24a; --accent-ink:#1d1700; --accent-soft:rgba(255,210,74,.12);
-  --blue:#5aa9ff; --green:#3dd68c; --red:#ff6b6b; --violet:#b69cff;
+  /* Paper theme: warm ground, white sheets, near-black ink. Brand yellow is a highlighter only. */
+  --bg:#f2f1ee; --panel:#ffffff; --panel2:#f7f6f3; --panel3:#ecebe7; --line:#e7e5e0; --line2:#d9d6cf;
+  --text:#0a0a0a; --muted:#5f5d58; --dim:#8f8c85;
+  --accent:#0a0a0a; --accent-ink:#ffffff; --accent-soft:rgba(10,10,10,.05);
+  --brand:#ffd24a; --brand-deep:#c9a32f; --brand-soft:#fff1bf; --brand-ink:#5c4500;
+  --blue:#2f63d6; --green:#1d7f4e; --red:#c43c30; --violet:#6b4fd0;
+  --ink-sheet:#111110; --ink-text:#d8d6d0;
+  --radius-sheet:20px; --radius-ctl:10px;
+  --shadow-sheet:0 1px 2px rgba(20,18,12,.04),0 8px 28px rgba(20,18,12,.05);
+  --shadow-float:0 2px 6px rgba(20,18,12,.06),0 24px 60px rgba(20,18,12,.14);
+  --accent-hover:#2a2926; --line3:#c9c5bc; --edge:#a9a59c; --grid:#d9d6cf;
+  --backdrop:rgba(24,22,18,.32);
+  color-scheme:light;
   --mono:ui-monospace,"SF Mono","Cascadia Code",Consolas,monospace;
-  --sans:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  --sans:"Inter Variable",Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",ui-sans-serif,system-ui,Roboto,sans-serif;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
@@ -27,8 +66,8 @@ input,textarea{font:inherit;color:inherit}
 
 .top{height:56px;display:flex;align-items:center;gap:16px;padding:0 18px;border-bottom:1px solid var(--line);background:var(--panel)}
 .logo{display:flex;align-items:center;gap:9px;font-weight:800;font-size:17px;letter-spacing:-.02em}
-.logo-mark{width:24px;height:24px;border-radius:6px;background:var(--accent);position:relative;box-shadow:0 2px 0 #c9a32f}
-.logo-mark:after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;background:#c9a32f;border-top-left-radius:4px}
+.logo-mark{width:24px;height:24px;border-radius:6px;background:var(--brand);position:relative;box-shadow:0 2px 0 var(--brand-deep)}
+.logo-mark:after{content:"";position:absolute;right:0;bottom:0;width:9px;height:9px;background:var(--brand-deep);border-top-left-radius:4px}
 .ver{font:600 11px var(--mono);color:var(--muted);border:1px solid var(--line2);padding:2px 7px;border-radius:99px}
 .project{color:var(--muted);font-weight:600}
 .top-right{margin-left:auto;display:flex;align-items:center;gap:12px}
@@ -84,6 +123,13 @@ input,textarea{font:inherit;color:inherit}
 .note.running{border-color:rgba(90,169,255,.45)}
 .note.needs_answer{border-color:rgba(182,156,255,.45)}
 .note .body{flex:1;min-width:0}
+.proof{margin-top:10px}
+.proof-pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.proof figure{margin:0;display:flex;flex-direction:column;gap:4px;min-width:0}
+.proof img,.proof .none{width:100%;height:120px;object-fit:contain;border:1px solid var(--line2);border-radius:8px;background:var(--panel2)}
+.proof .none{display:grid;place-items:center;font-size:12px;color:var(--muted)}
+.proof figcaption{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+.proof-warn{margin-top:6px;font-size:12px;color:var(--red)}
 .shot{width:96px;height:72px;border-radius:8px;object-fit:cover;border:1px solid var(--line2);background:var(--panel2);flex:none}
 .note-top{display:flex;align-items:center;gap:8px;margin-bottom:4px}
 .nid{font:700 12px var(--mono);color:var(--dim)}
@@ -100,6 +146,19 @@ input,textarea{font:inherit;color:inherit}
 .qa .a{color:var(--text);white-space:pre-wrap}
 .qa .q:before{content:"? ";font-weight:700}
 .qa .a:before{content:"↳ ";color:var(--dim)}
+.proposals{margin-top:10px;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,320px));gap:10px}
+.proposal{border:1px solid var(--line2);border-radius:10px;overflow:hidden;background:var(--panel2);display:flex;flex-direction:column}
+.proposal .frame{height:260px;overflow:hidden;position:relative;background:#fff}
+.proposal iframe{width:1280px;height:1040px;border:0;transform:scale(.25);transform-origin:0 0;pointer-events:none}
+.proposal .pfoot{display:flex;gap:6px;align-items:center;padding:8px;flex-wrap:wrap}
+.proposal .pname{flex:1 1 100%;font-size:13px;font-weight:600}
+.proposal .psum{flex:1 1 100%;font-size:12px;color:var(--muted)}
+#proposalView{width:min(1320px,96vw);height:92vh;padding:0;border:1px solid var(--line2);border-radius:12px;background:var(--panel);color:var(--text);box-shadow:0 24px 90px #0008;overflow:hidden}
+#proposalView::backdrop{background:#0009}
+#proposalView[open]{display:flex;flex-direction:column}
+#proposalView .pv-bar{display:flex;gap:8px;align-items:center;padding:10px 12px;border-bottom:1px solid var(--line2)}
+#proposalView .pv-bar h2{flex:1;margin:0;font-size:15px}
+#proposalView iframe{flex:1;width:100%;border:0;background:#fff}
 .reply{margin-top:10px;background:rgba(182,156,255,.08);border:1px solid rgba(182,156,255,.25);border-radius:10px;padding:10px;display:flex;gap:8px}
 .reply input{flex:1;height:34px;border-radius:8px;border:1px solid var(--line2);background:var(--panel2);padding:0 10px;outline:none}
 .summary{margin-top:10px;color:var(--green);font-size:13px;white-space:pre-wrap}
@@ -251,6 +310,11 @@ button.linkrow:hover{background:var(--panel2)}
     <button class="btn" id="devicesBtn" type="button" title="Pair a phone, emulator or desktop app so it can send notes">Devices <span class="count" id="devicesCount">0</span></button>
     <button class="btn" id="pauseBtn" type="button">Pause queue</button>
   </div>
+  <button class="theme-toggle" id="themeBtn" type="button" data-pref="system" aria-label="Theme" title="Theme">
+    <svg class="i-system" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="6.25"/><path d="M10 3.75a6.25 6.25 0 0 1 0 12.5z" class="fill"/></svg>
+    <svg class="i-light" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.25"/><path d="M10 2.5v1.75M10 15.75v1.75M2.5 10h1.75M15.75 10h1.75M4.7 4.7l1.24 1.24M14.06 14.06l1.24 1.24M4.7 15.3l1.24-1.24M14.06 5.94l1.24-1.24"/></svg>
+    <svg class="i-dark" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.25 11.9A6.5 6.5 0 0 1 8.1 3.75a6.5 6.5 0 1 0 8.15 8.15z"/></svg>
+  </button>
 </header>
 
 <dialog id="agents" aria-labelledby="agentsTitle">
@@ -297,15 +361,22 @@ button.linkrow:hover{background:var(--panel2)}
     <fieldset><legend>Style direction</legend><div id="designStyles"></div></fieldset>
     <label for="designBrief">Preferences <span>(optional)</span></label>
     <textarea id="designBrief" rows="3" maxlength="900" placeholder="Keep the green header. Make the filters easier to scan on mobile."></textarea>
-    <label id="designAttach" hidden><input type="checkbox" id="designInclude"> Attach saved preview <img id="designImage" alt="Saved page preview"></label>
+    <label id="designAttach" hidden><input type="checkbox" id="designInclude"> Attach saved preview as a reference <img id="designImage" alt="Saved page preview"></label>
     <details><summary>Review agent instructions</summary><pre id="designPrompt"></pre></details>
-    <p>Your coding agent will edit this page’s UI when it picks up the note. Existing actions and backend behavior should stay the same.</p>
+    <p>Your coding agent first drafts at least two mockups of the whole page. They appear on the note in Inbox, and the agent changes your app only after you pick one. Existing actions and backend behavior stay the same.</p>
     <div id="designError" role="alert"></div>
     <div class="designActions">
       <button class="btn" type="button" id="designCancel">Cancel</button>
-      <button class="btn primary" type="submit" id="designSend">Queue redesign</button>
+      <button class="btn primary" type="submit" id="designSend">Request mockups</button>
     </div>
   </form>
+</dialog>
+<dialog id="proposalView" aria-labelledby="proposalTitle">
+  <div class="pv-bar"><h2 id="proposalTitle">Design option</h2>
+    <button class="btn sm" type="button" id="proposalWidth">Narrow</button>
+    <button class="btn primary sm" type="button" id="proposalApply">Apply this design</button>
+    <button class="btn sm" type="button" id="proposalClose">Close</button></div>
+  <iframe id="proposalFrame" sandbox="" referrerpolicy="no-referrer" title="Design option preview"></iframe>
 </dialog>
 <section class="connect" id="connect" hidden>
   <h1>Open the Inbox from your terminal</h1>
@@ -364,7 +435,7 @@ button.linkrow:hover{background:var(--panel2)}
             <p id="webGuide">Choose a trusted dev server above. Use the tapnote web overlay to pick an element and leave a note.</p>
             <button class="btn" id="refreshOrigins">Refresh addresses</button>
           </div>
-          <iframe id="liveWeb" title="Running web app" sandbox="allow-scripts allow-forms allow-same-origin" referrerpolicy="no-referrer" hidden></iframe>
+          <iframe id="liveWeb" title="Running web app" sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-storage-access-by-user-activation" allow="identity-credentials-get; publickey-credentials-get; clipboard-write" referrerpolicy="no-referrer" hidden></iframe>
         </div>
         <footer><span class="liveStatus" id="webStatus" role="status">Not connected</span><span class="mono" id="webScale"></span></footer>
       </section>
@@ -533,7 +604,7 @@ button.linkrow:hover{background:var(--panel2)}
   }
   let token = localStorage.getItem(KEY);
 
-  const state = { notes: new Map(), paused: false, filter: 'all', selected: null, outputs: new Map(), drafts: new Map(), confirm: null, lastOutput: null };
+  const state = { notes: new Map(), paused: false, filter: 'all', selected: null, outputs: new Map(), drafts: new Map(), proposals: new Map(), confirm: null, lastOutput: null, redo: null, proving: new Set() };
   let events = null;
 
   /* ----------------------------------------------------------------- api */
@@ -611,6 +682,8 @@ button.linkrow:hover{background:var(--panel2)}
   function noteCard(n) {
     const t = n.target || {};
     const meta = el('div', { class: 'meta' },
+      t.area && el('span', { class: 'comp', title: (t.elements || []).map((e) => e.component || e.selector).filter(Boolean).join('\n') },
+        `${t.area.shape === 'circle' ? 'Circle' : 'Box'} · ${t.elements?.length || 0} element${t.elements?.length === 1 ? '' : 's'}`),
       t.component && el('span', { class: 'comp' }, `<${t.component}>`),
       t.source && el('span', { class: 'mono' }, source(t.source)),
       !t.source && t.selector && el('span', { class: 'mono' }, t.selector),
@@ -644,31 +717,217 @@ button.linkrow:hover{background:var(--panel2)}
       reply = el('div', { class: 'reply' }, input, el('button', { class: 'btn primary sm', type: 'button', onclick: (e) => { e.stopPropagation(); send(); } }, 'Send'));
     }
 
+    const proposals = n.status === 'needs_answer' ? proposalGallery(n) : null;
+
+    // Redo: the developer rejects this result. The agent undoes it and tries again with the feedback.
+    let redo = null;
+    if (n.status === 'done' && state.redo === n.id) {
+      const key = `redo-${n.id}`;
+      const input = el('input', {
+        placeholder: 'What should be different? (optional)', 'aria-label': `Redo feedback for note ${n.id}`, maxLength: 4000,
+        value: state.drafts.get(key) || '',
+        oninput: (e) => state.drafts.set(key, e.target.value),
+        onclick: (e) => e.stopPropagation(),
+      });
+      const send = act(async () => {
+        await api('POST', `/api/notes/${n.id}/redo`, { feedback: input.value.trim() || undefined });
+        state.drafts.delete(key);
+        state.redo = null;
+        toast(`Note #${n.id} will be redone. The agent undoes the previous result first.`);
+      });
+      input.addEventListener('keydown', (e) => { if (e.key === 'Enter') send(); if (e.key === 'Escape') { state.redo = null; render(); } });
+      redo = el('div', { class: 'reply' }, input,
+        el('button', { class: 'btn primary sm', type: 'button', onclick: (e) => { e.stopPropagation(); send(); } }, 'Redo'),
+        el('button', { class: 'btn sm', type: 'button', onclick: (e) => { e.stopPropagation(); state.redo = null; render(); } }, 'Cancel'));
+      setTimeout(() => { if (document.activeElement?.tagName !== 'INPUT') input.focus(); });
+    }
+
     const result = n.status === 'done' && n.result ? [
       el('div', { class: 'summary' }, n.result.summary || 'Done'),
       n.result.filesChanged?.length ? el('div', { class: 'files' }, n.result.filesChanged.map((f) => el('div', {}, f))) : null,
     ] : null;
 
     const button = (label, fn, cls = '') => el('button', { class: `btn sm ${cls}`, type: 'button', onclick: (e) => { e.stopPropagation(); act(fn)(); } }, label);
+    // Before and after: the element as picked, and as it looks now that the note is done.
+    const shotUrl = (path) => `/api/shots/${encodeURIComponent(path.split('/').pop())}?token=${encodeURIComponent(token)}`;
+    const figure = (label, path, missing) => el('figure', {},
+      path ? el('img', { alt: `${label} for note ${n.id}`, loading: 'lazy', src: shotUrl(path) }) : el('div', { class: 'none' }, missing),
+      el('figcaption', {}, label));
+    const proving = state.proving.has(n.id);
+    const proof = n.status === 'done' && (n.proof || proving) ? el('div', { class: 'proof' },
+      el('div', { class: 'proof-pair' },
+        figure('Before', t.screenshot, 'No screenshot'),
+        proving ? el('figure', {}, el('div', { class: 'none' }, 'Checking the page…'), el('figcaption', {}, 'After'))
+          : figure('After', n.proof.after, 'No picture')),
+      !proving && n.proof?.brokenBy && el('div', { class: 'proof-warn' }, `Gone since note #${n.proof.brokenBy} was done: the element was there before. Look at that note's changes, or redo it.`),
+      !proving && n.proof && !n.proof.found && !n.proof.brokenBy && el('div', { class: 'proof-warn' }, `The element was not found on the page any more${t.steps?.length ? `, even after repeating your ${t.steps.length === 1 ? 'click' : `${t.steps.length} clicks`} there` : ''}. The after picture shows the whole page.`),
+    ) : null;
     const confirmKey = `rm-${n.id}`;
     const actions = el('div', { class: 'actions' },
       n.status === 'queued' && button('Move to front', () => api('POST', `/api/notes/${n.id}/move-to-front`)),
-      (n.status === 'done' || n.status === 'needs_answer') && button(n.status==='done'?'Run again':'Requeue', () => api('POST', `/api/notes/${n.id}/requeue`)),
+      canProve(n) && !proving && button(n.proof ? 'Check again' : 'Check result', () => proveNote(n.id)),
+      n.status === 'done' && state.redo !== n.id && button('Redo', () => { state.redo = n.id; render(); }),
+      n.status === 'needs_answer' && button('Requeue', () => api('POST', `/api/notes/${n.id}/requeue`)),
       n.status === 'running' && button('Stop and requeue', () => api('POST', `/api/notes/${n.id}/requeue`)),
       n.status !== 'running' && (state.confirm === confirmKey
         ? button('Delete for good?', async () => { state.confirm = null; await api('DELETE', `/api/notes/${n.id}`); }, 'danger')
         : button('Delete', () => { state.confirm = confirmKey; render(); setTimeout(() => { if (state.confirm === confirmKey) { state.confirm = null; render(); } }, 4000); }, 'danger')),
     );
 
-    const shot = t.screenshot ? el('img', { class: 'shot', alt: `Screenshot for note ${n.id}`, loading: 'lazy', src: `/api/shots/${encodeURIComponent(t.screenshot.split('/').pop())}?token=${encodeURIComponent(token)}` }) : null;
+    const shot = t.screenshot && !proof ? el('img', { class: 'shot', alt: `Screenshot for note ${n.id}`, loading: 'lazy', src: `/api/shots/${encodeURIComponent(t.screenshot.split('/').pop())}?token=${encodeURIComponent(token)}` }) : null;
 
     return el('article', {
       class: `note ${n.status}${state.selected === n.id ? ' sel' : ''}`, 'data-id': n.id, tabIndex: 0,
       onclick: () => select(n.id),
       onkeydown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) select(n.id); },
     }, shot, el('div', { class: 'body' },
-      el('div', { class: 'note-top' }, el('span', { class: 'nid' }, `#${n.id}`), el('span', { class: `pill ${n.status}` }, LABEL[n.status])),
-      el('div', { class: 'note-text' }, n.text), meta, qa, reply, result, actions));
+      el('div', { class: 'note-top' }, el('span', { class: 'nid' }, `#${n.id}`), el('span', { class: `pill ${n.status}` }, LABEL[n.status]), n.status === 'done' && n.proof?.brokenBy && el('span', { class: 'pill broken', title: `Broken by note #${n.proof.brokenBy}` }, 'Broken')),
+      el('div', { class: 'note-text' }, n.text), meta, qa, proposals, reply, result, proof, redo, actions));
+  }
+
+  /* Before and after: once a web note is done, open its page in a hidden frame and photograph the
+     element again, so the developer sees the result without looking for it. */
+  function canProve(n) {
+    const t = n.target || {};
+    return n.status === 'done' && typeof t.url === 'string' && (!t.platform || t.platform === 'web');
+  }
+  async function proveNote(id, quiet = false, afterNote) {
+    const n = state.notes.get(id);
+    if (!n || !canProve(n) || state.proving.has(id)) return;
+    const wasBroken = n.proof?.brokenBy;
+    state.proving.add(id);
+    render();
+    try {
+      const origin = await draftOrigin();
+      if (!origin) throw new Error('Open your app in Live app first, so tapnote knows where it runs.');
+      const { image, found } = await window.captureProof({ origin, target: n.target });
+      if (state.notes.get(id)?.status !== 'done') return;
+      const { note } = await api('POST', `/api/notes/${id}/proof`, { screenshot: image, found, afterNote });
+      if (note?.proof?.brokenBy && note.proof.brokenBy !== wasBroken)
+        toast(`Note #${note.proof.brokenBy} may have broken note #${id}: its element is gone from the page.`, true);
+    } catch (e) {
+      if (!quiet) toast(`Could not check note #${id}: ${e.message}`, true);
+    } finally {
+      state.proving.delete(id);
+      render();
+    }
+  }
+
+  /* Element memory: every done note with a check is a check of its own. After a note is done and
+     photographed, look again at up to 8 other checked notes, one at a time, so a later change that
+     removed an earlier element is flagged on that earlier note. */
+  async function recheckAfter(id) {
+    await proveNote(id, true);
+    const others = [...state.notes.values()]
+      .filter((o) => o.id !== id && canProve(o) && (o.proof?.found || o.proof?.brokenBy))
+      .sort((a, b) => b.id - a.id)
+      .slice(0, 8);
+    for (const o of others) await proveNote(o.id, true, id);
+  }
+
+  /* Redesign options for a note: draft pages the agent built in the app itself (drafts.json),
+     shown live from the running dev server, or static mockups (option-N.html) where scripts never run. */
+  function loadProposals(n) {
+    const cached = state.proposals.get(n.id);
+    if (cached?.key === n.updatedAt) return cached.list;
+    state.proposals.set(n.id, { key: n.updatedAt, list: cached?.list || [] });
+    Promise.all([api('GET', `/api/notes/${n.id}/proposals`), draftOrigin()]).then(([{ proposals, drafts = [] }, origin]) => {
+      const entry = state.proposals.get(n.id);
+      if (entry?.key !== n.updatedAt) return;
+      const live = origin ? drafts.map((d) => ({
+        draft: true,
+        title: `Option ${d.option}${d.title ? ` · ${d.title}` : ''}`,
+        summary: d.summary,
+        path: d.path,
+        url: new URL(d.path, origin).href,
+      })) : [];
+      const list = live.length ? live : proposals.map((p) => ({ ...p, title: proposalTitle(p) }));
+      const sig = (l) => JSON.stringify(l.map((p) => [p.title, p.url || p.html]));
+      const same = sig(entry.list) === sig(list);
+      entry.list = list;
+      if (!same) render();
+    }).catch(() => {});
+    return cached?.list || [];
+  }
+  /* The dev server origin drafts load from: the one the Live app last opened, else the first allowed. */
+  let originLookup;
+  function draftOrigin() {
+    if (originLookup) return originLookup;
+    setTimeout(() => { originLookup = undefined; }, 10000);
+    originLookup = api('POST', '/api/studio/origins').then(({ origins = [] }) => {
+      const recent = Object.keys(localStorage).filter((k) => k.startsWith('tapnote-live-url:'))
+        .map((k) => { try { return new URL(localStorage.getItem(k)).origin; } catch { return ''; } });
+      return recent.find((o) => origins.includes(o)) || origins[0] || '';
+    }).catch(() => '');
+    return originLookup;
+  }
+  function proposalTitle(p) {
+    const doc = new DOMParser().parseFromString(p.html, 'text/html');
+    return doc.title.trim() || p.name.replace(/\.html$/, '').replace('-', ' ');
+  }
+  function applyProposal(n, p) {
+    return act(async () => {
+      const where = p.draft ? `the draft page at ${p.path}` : p.path;
+      await api('POST', `/api/notes/${n.id}/reply`, { answer: p.draft ? `Apply ${p.title} (${where}) to the real page, then delete all the drafts and their // tapnote-draft lines.` : `Apply ${p.title} (${where}) to the real page.` });
+      state.drafts.delete(n.id);
+      $('proposalView').close();
+      toast(`Note #${n.id} will apply ${p.title}.`);
+    });
+  }
+  /* Draft pages are the developer's own app, so they run scripts like the Live app preview. */
+  function loadFrame(frame, p) {
+    if (p.draft) {
+      frame.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox');
+      frame.removeAttribute('srcdoc');
+      frame.src = p.url;
+    } else {
+      frame.setAttribute('sandbox', '');
+      frame.removeAttribute('src');
+      frame.srcdoc = p.html;
+    }
+  }
+  /* A fresh frame for every option: re-navigating the old one after Close left it blank. */
+  function newProposalFrame() {
+    const frame = el('iframe', { id: 'proposalFrame', title: 'Design option preview' });
+    frame.setAttribute('sandbox', '');
+    frame.setAttribute('referrerpolicy', 'no-referrer');
+    $('proposalFrame').replaceWith(frame);
+    return frame;
+  }
+  $('proposalView').addEventListener('close', newProposalFrame);
+  function showProposal(n, p) {
+    const view = $('proposalView'), frame = newProposalFrame();
+    $('proposalTitle').textContent = `#${n.id} · ${p.title}`;
+    loadFrame(frame, p);
+    frame.style.width = '100%';
+    frame.style.margin = '';
+    $('proposalWidth').textContent = 'Narrow';
+    $('proposalWidth').onclick = () => {
+      const narrow = frame.style.width === '100%';
+      frame.style.width = narrow ? '390px' : '100%';
+      frame.style.margin = narrow ? '0 auto' : '';
+      $('proposalWidth').textContent = narrow ? 'Wide' : 'Narrow';
+    };
+    $('proposalApply').onclick = applyProposal(n, p);
+    $('proposalClose').onclick = () => view.close();
+    if (!view.open) view.showModal();
+  }
+  function proposalGallery(n) {
+    const list = loadProposals(n);
+    if (!list.length) return null;
+    return el('div', { class: 'proposals', onclick: (e) => e.stopPropagation() }, list.map((p) => {
+      const frame = el('iframe', { title: `Preview of ${p.title}`, tabIndex: -1, loading: 'lazy' });
+      frame.setAttribute('referrerpolicy', 'no-referrer');
+      loadFrame(frame, p);
+      const button = (label, fn, cls = '') => el('button', { class: `btn sm ${cls}`, type: 'button', onclick: fn }, label);
+      return el('div', { class: 'proposal' },
+        el('div', { class: 'frame' }, frame),
+        el('div', { class: 'pfoot' },
+          el('span', { class: 'pname' }, p.title),
+          p.summary ? el('span', { class: 'psum' }, p.summary) : null,
+          button('View full page', () => showProposal(n, p)),
+          button('Apply this design', applyProposal(n, p), 'primary')));
+    }));
   }
 
   function renderList() {
@@ -1712,7 +1971,7 @@ button.linkrow:hover{background:var(--panel2)}
       if(platform)target.platform=platform;
       const note=await queueNote({text,target,screenshot});
       render();noteChangedForFlow();
-      toast(`Redesign #${note.id} queued. Follow progress in Inbox.`);
+      toast(`Redesign #${note.id} queued. Mockups will appear in Inbox for you to choose.`);
     }
   });
   $('designFlow').onclick=()=>redesign({id:fl.selected?.type==='page'?fl.selected.id:null});
@@ -1799,6 +2058,8 @@ button.linkrow:hover{background:var(--panel2)}
       if (note.status === 'queued' && before && before.status !== 'queued') state.outputs.delete(note.id);
       state.notes.set(note.id, note);
       if (note.status === 'needs_answer' && before?.status !== 'needs_answer') toast(`Note #${note.id} needs your answer.`);
+      // Give the dev server a moment to reload the changed files, then take the after picture.
+      if (note.status === 'done' && before && before.status !== 'done' && canProve(note)) setTimeout(() => recheckAfter(note.id), 2500);
       render();
       noteChangedForFlow();
     });

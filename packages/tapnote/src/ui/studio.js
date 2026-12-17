@@ -1029,3 +1029,61 @@ window.scanFlow = async ({ origin, post, save, signal, progress }) => {
     frame.remove();
   }
 };
+
+// Before and after: open the note's page in a hidden frame of the same size and photograph the element
+// again. Never drives the interactive Live App.
+window.captureProof = ({ origin, target, timeout = 30000 }) => {
+  const url = new URL(target.url, origin);
+  if (url.origin !== origin) return Promise.reject(new Error('Invalid page address'));
+  url.searchParams.set('tapnote-proof', '1');
+  const size = (n, fallback) => (Number.isInteger(n) ? Math.min(2560, Math.max(320, n)) : fallback);
+  const frame = document.createElement('iframe');
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin');
+  frame.setAttribute('aria-hidden', 'true');
+  frame.inert = true;
+  frame.referrerPolicy = 'no-referrer';
+  frame.style.cssText = `position:fixed;left:0;top:0;width:${size(target.viewport?.width, 1440)}px;height:${size(
+    target.viewport?.height,
+    900,
+  )}px;border:none;pointer-events:none;opacity:0.001;z-index:-1`;
+  const id = crypto.randomUUID();
+  const wanted = {
+    selector: target.selector,
+    source: target.source,
+    area: target.area,
+    steps: Array.isArray(target.steps) ? target.steps.slice(0, 10) : undefined,
+  };
+  return new Promise((resolve, reject) => {
+    const send = () =>
+      frame.contentWindow?.postMessage({ type: 'tapnote:proof', id, target: wanted }, origin);
+    function cleanup() {
+      clearTimeout(timer);
+      clearInterval(retry);
+      window.removeEventListener('message', receive);
+      frame.remove();
+    }
+    function receive(e) {
+      if (e.origin !== origin || e.source !== frame.contentWindow) return;
+      if (e.data?.type !== 'tapnote:proof-result' || e.data.id !== id) return;
+      cleanup();
+      const { image, found, error, steps, replayed } = e.data;
+      if (error) return reject(new Error(error));
+      const valid =
+        typeof image === 'string' &&
+        /^data:image\/(png|jpeg|webp);base64,/.test(image) &&
+        image.length < 5000000;
+      const result = { image: valid ? image : undefined, found: found === true };
+      // How many of the developer's clicks on the page could be repeated before the picture.
+      if (Number.isInteger(steps) && Number.isInteger(replayed)) Object.assign(result, { steps, replayed });
+      resolve(result);
+    }
+    window.addEventListener('message', receive);
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('The page did not answer. Is the dev server running?'));
+    }, timeout);
+    const retry = setInterval(send, 400);
+    frame.src = url.href;
+    document.body.append(frame);
+  });
+};

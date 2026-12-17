@@ -82,6 +82,57 @@ describe('Queue', () => {
     expect(done).not.toHaveProperty('claim');
   });
 
+  it('redoes a finished note with the rejected attempt and feedback in its history', async () => {
+    const queue = await Queue.open(project.root);
+    const other = await queue.add({ text: 'other' });
+    const note = await queue.add({ text: 'make it blue' });
+    await expect(queue.redo(note.id)).rejects.toSatisfy((e) => isTapnoteError(e, 'CONFLICT'));
+    await queue.moveToFront(note.id);
+    const { note: claimed } = await queue.claim('a');
+    await queue.complete(note.id, { summary: 'Made it red', filesChanged: ['src/a.css'] }, claimed?.claim);
+
+    const redone = await queue.redo(note.id, '  Blue, not red  ');
+    expect(redone).toMatchObject({ status: 'queued' });
+    expect(redone.result).toBeUndefined();
+    expect(redone.rank).toBeLessThan(queue.get(other.id).rank);
+    const last = redone.exchanges.at(-1);
+    expect(last?.question).toContain('Made it red');
+    expect(last?.question).toContain('src/a.css');
+    expect(last?.answer).toBe('Blue, not red');
+    expect((await queue.claim('b')).note?.id).toBe(note.id);
+  });
+
+  it('remembers which later note made a checked element disappear', async () => {
+    const queue = await Queue.open(project.root);
+    const done = async (text: string) => {
+      const note = await queue.add({ text });
+      const { note: claimed } = await queue.claim('a');
+      return queue.complete(note.id, { summary: 'ok' }, claimed?.claim);
+    };
+    const first = await done('round the button');
+    const later = await done('tidy the header');
+
+    await expect(queue.setProof(first.id, { found: true, afterNote: first.id })).rejects.toSatisfy((e) =>
+      isTapnoteError(e, 'INVALID'),
+    );
+    await expect(queue.setProof(first.id, { found: true, afterNote: 99 })).rejects.toSatisfy((e) =>
+      isTapnoteError(e, 'INVALID'),
+    );
+    // Never found: nothing to blame on a later note.
+    expect(
+      (await queue.setProof(first.id, { found: false, afterNote: later.id })).proof?.brokenBy,
+    ).toBeUndefined();
+    await queue.setProof(first.id, { found: true });
+    expect((await queue.setProof(first.id, { found: false, afterNote: later.id })).proof?.brokenBy).toBe(
+      later.id,
+    );
+    // Still missing on a plain check: the note that broke it is kept.
+    expect((await queue.setProof(first.id, { found: false })).proof?.brokenBy).toBe(later.id);
+    expect((await queue.setProof(first.id, { found: true })).proof?.brokenBy).toBeUndefined();
+    // A plain check after a found one does not blame anyone.
+    expect((await queue.setProof(first.id, { found: false })).proof?.brokenBy).toBeUndefined();
+  });
+
   it('keeps the credential private even during reassignment before a flush finishes', async () => {
     const queue = await Queue.open(project.root);
     const { id } = await queue.add({ text: 'one' });

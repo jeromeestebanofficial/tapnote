@@ -90,6 +90,7 @@ export interface InitResult {
 const GITIGNORE = `# Personal queue and runtime files. flow.json and config.json are meant to be committed.
 notes/
 shots/
+proposals/
 runtime.json
 devices.json
 *.tmp

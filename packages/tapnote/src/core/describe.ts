@@ -31,8 +31,33 @@ export function describeNote(note: Note, flow: Flow): string {
   if (t.source) where.push(`source ${formatSource(t.source)}`);
   if (t.selector) where.push(`selector ${t.selector}`);
   if (t.platform) where.push(`platform ${t.platform}`);
-  if (where.length) out.push(`Where: ${where.join(', ')}`);
+  if (where.length) out.push(`${t.area ? 'Area inside' : 'Where'}: ${where.join(', ')}`);
+  if (t.area) {
+    const { shape, x, y, width, height } = t.area;
+    const size = `${Math.round(width)}x${Math.round(height)} px at ${Math.round(x)},${Math.round(y)}`;
+    out.push(
+      `Drawn ${shape === 'circle' ? 'circle' : 'box'}: ${size} of the viewport. The note is about everything inside it.`,
+    );
+  }
+  if (t.elements?.length) {
+    out.push('Elements inside the drawn area:');
+    for (const e of t.elements) {
+      const bits: string[] = [];
+      if (e.component) bits.push(`<${e.component}>`);
+      if (e.source) bits.push(formatSource(e.source));
+      if (e.selector) bits.push(`selector ${e.selector}`);
+      if (bits.length) out.push(`- ${bits.join(', ')}`);
+    }
+  }
   if (t.page) out.push(`Page: ${pageLabel(flow, t.page)}`);
+  if (t.url) {
+    const size = t.viewport ? ` (window ${t.viewport.width}x${t.viewport.height})` : '';
+    out.push(`Picked on: ${t.url}${size}`);
+  }
+  if (t.steps?.length) {
+    const clicks = t.steps.map((s) => s.label ?? `click ${s.selector}`);
+    out.push(`To reach it on that page: ${clicks.join(', then ')}`);
+  }
   if (t.screenshot) out.push(`Screenshot: .tapnote/${t.screenshot}`);
   if (note.linkTo) {
     out.push(`Navigation: using this element should take the user to ${pageLabel(flow, note.linkTo)}.`);

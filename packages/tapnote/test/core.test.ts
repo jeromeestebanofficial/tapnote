@@ -5,7 +5,7 @@ import { loadConfig, readFlow, resolveWorker, writeFlow } from '../src/core/conf
 import { describeNote } from '../src/core/describe.js';
 import { isTapnoteError } from '../src/core/errors.js';
 import { findProjectRoot, tapnotePaths } from '../src/core/paths.js';
-import type { Flow, Note } from '../src/core/schema.js';
+import { type Flow, NewNote, type Note } from '../src/core/schema.js';
 import { formatSource, parseSource, projectRelative } from '../src/core/source.js';
 import { detectProject, initProject } from '../src/init/init.js';
 import { type TempProject, tempProject } from './helpers.js';
@@ -78,6 +78,61 @@ describe('describeNote', () => {
     expect(text).toContain('- Purpose: Take an order for a table');
     expect(text).toContain('- Leads to "Payment" (/payment) on: tap Pay [pending]');
     expect(text).toContain('- Reached from "Tables" on: tap a table');
+  });
+
+  it('lists every element inside a drawn area', () => {
+    const target = NewNote.parse({
+      text: 'Line these up',
+      target: {
+        selector: 'main > section',
+        platform: 'web',
+        area: { shape: 'circle', x: 10.4, y: 20, width: 300, height: 120 },
+        elements: [
+          { component: 'PayButton', source: { file: 'src/Order.tsx', line: 88 } },
+          { selector: 'main > section > p' },
+        ],
+      },
+    }).target as Note['target'];
+    const note: Note = {
+      id: 3,
+      text: 'Line these up',
+      status: 'queued',
+      rank: 0,
+      target,
+      exchanges: [],
+      createdAt: 'x',
+      updatedAt: 'x',
+    };
+    const text = describeNote(note, flow);
+    expect(text).toContain('Area inside: selector main > section, platform web');
+    expect(text).toContain('Drawn circle: 300x120 px at 10,20');
+    expect(text).toContain('- <PayButton>, src/Order.tsx:88');
+    expect(text).toContain('- selector main > section > p');
+  });
+
+  it('tells the agent which clicks on the page led to the element', () => {
+    const target = NewNote.parse({
+      text: 'Bigger close button',
+      target: {
+        selector: 'dialog > button',
+        url: '/orders',
+        steps: [{ selector: 'main > button', label: 'tap Settings' }, { selector: '#tab-2' }],
+      },
+    }).target as Note['target'];
+    const note: Note = {
+      id: 4,
+      text: 'Bigger close button',
+      status: 'queued',
+      rank: 0,
+      target,
+      exchanges: [],
+      createdAt: 'x',
+      updatedAt: 'x',
+    };
+    expect(describeNote(note, flow)).toContain('To reach it on that page: tap Settings, then click #tab-2');
+    const step = { selector: 'button' };
+    expect(() => NewNote.parse({ text: 'x', target: { steps: Array(11).fill(step) } })).toThrow();
+    expect(() => NewNote.parse({ text: 'x', target: { steps: [{ selector: '' }] } })).toThrow();
   });
 });
 

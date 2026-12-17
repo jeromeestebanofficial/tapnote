@@ -13,6 +13,33 @@ export const SourceLocation = z.object({
 });
 export type SourceLocation = z.infer<typeof SourceLocation>;
 
+/** One element inside a drawn area. */
+export const AreaElement = z.object({
+  component: z.string().min(1).optional(),
+  source: SourceLocation.optional(),
+  selector: z.string().min(1).optional(),
+});
+export type AreaElement = z.infer<typeof AreaElement>;
+
+/** A box or circle the developer drew around several elements, in viewport pixels. */
+export const Area = z.object({
+  shape: z.enum(['box', 'circle']),
+  x: z.number(),
+  y: z.number(),
+  width: z.number().nonnegative(),
+  height: z.number().nonnegative(),
+});
+export type Area = z.infer<typeof Area>;
+
+/** One click the developer made on the page before picking, such as opening a menu or a dialog. */
+export const Step = z.object({
+  /** CSS selector of the clicked element. */
+  selector: z.string().min(1).max(500),
+  /** What the click looked like to the developer, such as `tap Settings`. */
+  label: z.string().min(1).max(80).optional(),
+});
+export type Step = z.infer<typeof Step>;
+
 /** What the developer pointed at. Adapters fill in as much as their platform can tell. */
 export const Target = z.object({
   /** Page id from flow.json, such as `order`. */
@@ -26,6 +53,22 @@ export const Target = z.object({
   platform: z.string().min(1).optional(),
   /** Path of a screenshot, relative to `.tapnote/`. */
   screenshot: z.string().min(1).optional(),
+  /** Set when the developer drew a shape instead of picking one element. */
+  area: Area.optional(),
+  /** The elements inside the drawn area. */
+  elements: z.array(AreaElement).max(20).optional(),
+  /** Address of the page inside the app, such as `/orders/7?tab=pay` (web). Used to check the result. */
+  url: z
+    .string()
+    .max(2048)
+    .regex(/^\/(?![/\\])/, 'url must be a path inside the app, such as /orders')
+    .optional(),
+  /** Clicks on the same page that led to the element (web), oldest first. Replayed to check the result. */
+  steps: z.array(Step).max(10).optional(),
+  /** Size of the app's window when the element was picked, in CSS pixels. */
+  viewport: z
+    .object({ width: z.number().int().min(200).max(4000), height: z.number().int().min(200).max(4000) })
+    .optional(),
 });
 export type Target = z.infer<typeof Target>;
 
@@ -43,6 +86,21 @@ export const NoteResult = z.object({
 });
 export type NoteResult = z.infer<typeof NoteResult>;
 
+/** What the element looked like after the agent finished, captured again on the same page. */
+export const Proof = z.object({
+  /** Path of the after screenshot, relative to `.tapnote/`. */
+  after: z.string().min(1).optional(),
+  /** False when the element could not be found on the page any more. */
+  found: z.boolean(),
+  /**
+   * Element memory: the later note after whose changes this element, found before, could not be
+   * found any more. Cleared once it is found again.
+   */
+  brokenBy: z.number().int().positive().optional(),
+  capturedAt: z.string(),
+});
+export type Proof = z.infer<typeof Proof>;
+
 export const Note = z.object({
   id: z.number().int().positive(),
   text: z.string().min(1),
@@ -54,6 +112,8 @@ export const Note = z.object({
   linkTo: z.string().min(1).optional(),
   exchanges: z.array(Exchange).default([]),
   result: NoteResult.optional(),
+  /** Before-and-after check of a done note. Cleared when the note runs again. */
+  proof: Proof.optional(),
   /** Name of the worker that claimed the note, such as `claude-code` or `codex`. */
   worker: z.string().optional(),
   createdAt: z.string(),

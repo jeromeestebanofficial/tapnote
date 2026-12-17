@@ -1,5 +1,5 @@
 import type { ChildProcess } from 'node:child_process';
-import { existsSync, type FSWatcher, watch } from 'node:fs';
+import { existsSync, type FSWatcher, readFileSync, watch } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -26,6 +26,36 @@ export async function detectApp(root: string) {
     if (/^vite(?:\s|$)/.test(dev)) return { cwd, kind: 'Vite' };
     if (/^next dev(?:\s|$)/.test(dev)) return { cwd, kind: 'Next.js' };
   }
+}
+
+/**
+ * The port the app normally runs on, so Run project opens the familiar address (such as
+ * localhost:3000) with no configuration: a port in the dev script or vite.config, else the
+ * framework's default. Flutter has no usual port.
+ */
+export async function usualPort(app: { cwd: string; kind: string }): Promise<number | undefined> {
+  if (app.kind === 'Flutter') return undefined;
+  const pkg = (await readJson(join(app.cwd, 'package.json')).catch(() => null)) as {
+    scripts?: { dev?: unknown };
+  } | null;
+  const dev = typeof pkg?.scripts?.dev === 'string' ? pkg.scripts.dev : '';
+  const valid = (n?: string) => (n && Number(n) >= 1024 && Number(n) <= 65535 ? Number(n) : undefined);
+  const fromScript = valid(/(?:^|\s)(?:-p|--port)(?:\s+|=)(\d{2,5})\b/.exec(dev)?.[1]);
+  if (fromScript) return fromScript;
+  if (app.kind === 'Vite') {
+    for (const name of ['vite.config.ts', 'vite.config.js', 'vite.config.mts', 'vite.config.mjs']) {
+      let text = '';
+      try {
+        text = readFileSync(join(app.cwd, name), 'utf8');
+      } catch {
+        continue;
+      }
+      const port = valid(/server\s*:\s*\{[^}]*?\bport\s*:\s*(\d{2,5})\b/s.exec(text)?.[1]);
+      if (port) return port;
+    }
+    return 5173;
+  }
+  return 3000;
 }
 
 const OUTPUT_LIMIT = 8192;
@@ -128,17 +158,37 @@ export class ProjectRunner {
   ) {}
   // Only grant a temporary origin to a server launched here for a fresh project.
   temporary = '';
-  /** This project's stable temporary origin, or the `offset`-th one after it (51000-60999). */
+  /** This project's stable fallback origin, or the `offset`-th one after it (51000-60999). */
   candidate(offset = 0) {
     const base = Number.parseInt(this.key.slice(0, 4), 16) % 10000;
-    return `http://127.0.0.1:${51000 + ((base + offset) % 10000)}`;
+    return `http://localhost:${51000 + ((base + offset) % 10000)}`;
+  }
+  /** The app's usual address, such as http://localhost:3000, when it has one. */
+  async usualOrigin(daemonPort: number) {
+    const app = await detectApp(this.root).catch(() => undefined);
+    const port = app && (await usualPort(app));
+    return port && port !== daemonPort ? `http://localhost:${port}` : undefined;
+  }
+  /** Every address the preview may use, for the dashboard's frame policy. */
+  async previewOrigins(daemonPort: number) {
+    const list = [this.origin, await this.usualOrigin(daemonPort), await this.fallbackOrigin(daemonPort)];
+    return [...new Set(list.filter((o): o is string => !!o))];
   }
   /**
-   * The first temporary origin that can actually be listened on, starting from the stable one.
+   * Where a fresh project runs: its usual address when that port is free, so the developer sees
+   * the address they know; otherwise the project's own fallback port.
+   */
+  async temporaryOrigin(daemonPort: number) {
+    const usual = await this.usualOrigin(daemonPort);
+    if (usual && (await free(new URL(usual)))) return usual;
+    return this.fallbackOrigin(daemonPort);
+  }
+  /**
+   * The first fallback origin that can actually be listened on, starting from the stable one.
    * Windows reserves whole port ranges for Hyper-V and WSL, where listening fails although no
    * process holds the port, so a single fixed port would never start for some projects.
    */
-  async temporaryOrigin(daemonPort: number) {
+  async fallbackOrigin(daemonPort: number) {
     // Try the adjacent port first, then spread probes across the range. Windows
     // can reserve hundreds of consecutive ports in a single block.
     for (let attempt = 0; attempt < 200; attempt++) {
