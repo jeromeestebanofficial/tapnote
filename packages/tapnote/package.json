@@ -55,7 +55,7 @@
   },
   "dependencies": {
     "@babel/parser": "7.29.19",
-    "@babel/types": "7.29.18",
+    "@babel/types": "8.1.6",
     "@modelcontextprotocol/sdk": "^1.32.2",
     "commander": "^15.1.0",
     "cross-spawn": "^8.0.0",
