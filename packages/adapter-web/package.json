@@ -76,7 +76,7 @@
     }
   },
   "dependencies": {
-    "@babel/core": "^8.1.7"
+    "@babel/core": "^8.1.9"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
