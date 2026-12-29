@@ -17,7 +17,7 @@
     "pack:check": "node scripts/pack-check.mjs"
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.11"
+    "@biomejs/biome": "^2.6.12"
   },
   "homepage": "https://github.com/jeromeestebanofficial/tapnote#readme",
   "bugs": {
